@@ -1,0 +1,25 @@
+# 사용자 설정·비밀
+config.ini
+*.es0bak-*
+
+# 빌드 산출물 (exe는 git에 넣지 않는다)
+dist/
+build/
+*.spec
+*.exe
+_build_info.py
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 로그
+*.log
+logs/
+*.jsonl

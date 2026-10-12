@@ -1,0 +1,27 @@
+
+==================== MESSAGE 1 (Row 1) ====================
+Cell '선택 row 0': texts=['선택 row 0'], legacy_val='Unchecked', legacy_desc='', val_pattern='Unchecked', toggle=
+Cell '파일명 row 0': texts=['파일명 row 0'], legacy_val='테스트파일_2.txt', legacy_desc='', val_pattern='테스트파일_2.txt', toggle=
+Cell '파일 크기 row 0': texts=['파일 크기 row 0'], legacy_val='34 Bytes', legacy_desc='', val_pattern='34 Bytes', toggle=
+Cell '다운로드 제한 횟수 row 0': texts=['다운로드 제한 횟수 row 0'], legacy_val='3회', legacy_desc='', val_pattern='3회', toggle=
+Cell '다운로드 횟수 row 0': texts=['다운로드 횟수 row 0'], legacy_val='0회', legacy_desc='', val_pattern='0회', toggle=
+Cell '다운로드 row 0': texts=['다운로드 row 0'], legacy_val='', legacy_desc='', val_pattern='', toggle=
+Cell '압축파일내용 row 0': texts=['압축파일내용 row 0'], legacy_val='', legacy_desc='', val_pattern='', toggle=
+
+==================== MESSAGE 2 (Row 2) ====================
+Cell '선택 row 0': texts=['선택 row 0'], legacy_val='Unchecked', legacy_desc='', val_pattern='Unchecked', toggle=
+Cell '파일명 row 0': texts=['파일명 row 0'], legacy_val='테스트파일_1.txt', legacy_desc='', val_pattern='테스트파일_1.txt', toggle=
+Cell '파일 크기 row 0': texts=['파일 크기 row 0'], legacy_val='34 Bytes', legacy_desc='', val_pattern='34 Bytes', toggle=
+Cell '다운로드 제한 횟수 row 0': texts=['다운로드 제한 횟수 row 0'], legacy_val='3회', legacy_desc='', val_pattern='3회', toggle=
+Cell '다운로드 횟수 row 0': texts=['다운로드 횟수 row 0'], legacy_val='0회', legacy_desc='', val_pattern='0회', toggle=
+Cell '다운로드 row 0': texts=['다운로드 row 0'], legacy_val='', legacy_desc='', val_pattern='', toggle=
+Cell '압축파일내용 row 0': texts=['압축파일내용 row 0'], legacy_val='', legacy_desc='', val_pattern='', toggle=
+
+==================== MESSAGE 3 (Row 3) ====================
+Cell '선택 row 0': texts=['선택 row 0'], legacy_val='Unchecked', legacy_desc='', val_pattern='Unchecked', toggle=
+Cell '파일명 row 0': texts=['파일명 row 0'], legacy_val='(신청서) AI 공통기반 서비스 이용신청서 - 농과원, 이상영.pdf', legacy_desc='', val_pattern='(신청서) AI 공통기반 서비스 이용신청서 - 농과원, 이상영.pdf', toggle=
+Cell '파일 크기 row 0': texts=['파일 크기 row 0'], legacy_val='233.7 KB', legacy_desc='', val_pattern='233.7 KB', toggle=
+Cell '다운로드 제한 횟수 row 0': texts=['다운로드 제한 횟수 row 0'], legacy_val='3회', legacy_desc='', val_pattern='3회', toggle=
+Cell '다운로드 횟수 row 0': texts=['다운로드 횟수 row 0'], legacy_val='1회', legacy_desc='', val_pattern='1회', toggle=
+Cell '다운로드 row 0': texts=['다운로드 row 0'], legacy_val='', legacy_desc='', val_pattern='', toggle=
+Cell '압축파일내용 row 0': texts=['압축파일내용 row 0'], legacy_val='', legacy_desc='', val_pattern='', toggle=
