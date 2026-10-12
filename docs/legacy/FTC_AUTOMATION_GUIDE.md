@@ -68,7 +68,11 @@ def click_uia_screentoclient(target_hwnd, uia_elem):
 DevExpress GridControl은 행을 선택할 때 UIA 트리 내의 자식 요소 순서(인덱스)가 동적으로 변경될 수 있습니다. 따라서 화면상의 절대 Y 좌표(`top`)를 기준으로 정렬하여 1행부터 N행까지 순차적으로 누락 없이 검사합니다:
 
 ```python
-raw_rows = [c for c in grid.descendants() if c.element_info.control_type == "Custom" and "Row" in (c.element_info.name or "")]
+raw_rows = [
+    c
+    for c in grid.descendants()
+    if c.element_info.control_type == "Custom" and "Row" in (c.element_info.name or "")
+]
 current_rows = sorted(raw_rows, key=lambda x: x.rectangle().top)
 ```
 

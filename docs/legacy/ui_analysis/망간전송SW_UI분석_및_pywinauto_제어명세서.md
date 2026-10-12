@@ -252,10 +252,15 @@ def set_devexpress_text(parent_hwnd, text):
         if "EDIT" in win32gui.GetClassName(ch).upper():
             win32gui.SendMessage(ch, win32con.WM_SETTEXT, 0, str(text))
             ctrl_id = win32gui.GetDlgCtrlID(ch)
-            win32gui.SendMessage(parent_hwnd, win32con.WM_COMMAND, (win32con.EN_CHANGE << 16) | ctrl_id, ch)
-            win32gui.SendMessage(parent_hwnd, win32con.WM_COMMAND, (win32con.EN_UPDATE << 16) | ctrl_id, ch)
+            win32gui.SendMessage(
+                parent_hwnd, win32con.WM_COMMAND, (win32con.EN_CHANGE << 16) | ctrl_id, ch
+            )
+            win32gui.SendMessage(
+                parent_hwnd, win32con.WM_COMMAND, (win32con.EN_UPDATE << 16) | ctrl_id, ch
+            )
             return True
     return False
+
 
 # 2. 모달 대화상자 호출 시 파이썬 프로세스 블로킹 방지 비동기 클릭
 def post_click_hwnd(hwnd):
@@ -264,6 +269,7 @@ def post_click_hwnd(hwnd):
     win32gui.PostMessage(hwnd, win32con.WM_LBUTTONDOWN, win32con.MK_LBUTTON, lparam)
     time.sleep(0.02)
     win32gui.PostMessage(hwnd, win32con.WM_LBUTTONUP, 0, lparam)
+
 
 # 3. DevExpress 리본 및 XtraGrid 행/셀 정밀 ScreenToClient 클릭
 def click_uia_screentoclient(target_hwnd, uia_elem):

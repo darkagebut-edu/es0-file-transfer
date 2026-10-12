@@ -56,8 +56,8 @@ max_chars = 100000
 @dataclass(frozen=True)
 class UiProfile:
     name: str
-    login_title_re: str            # internet: r"인터넷망 로그인"
-    main_title_re: str             # internet: r".+ 님의 인터넷망 자료전송"
+    login_title_re: str  # internet: r"인터넷망 로그인"
+    main_title_re: str  # internet: r".+ 님의 인터넷망 자료전송"
     main_auto_id: str = "FrmFtcClientMain"
     login_auto_id: str = "FrmLogin"
     send_popup_auto_id: str = "FrmPackFilePop"
@@ -68,7 +68,7 @@ class UiProfile:
     nav_inbox: str = "받은 파일함"
     nav_sent: str = "보낸 파일함"
     target_network_checkbox: str = "chkNetwork_01"
-    desc_required: bool = False    # intranet → internet 송신은 내용 필수
+    desc_required: bool = False  # intranet → internet 송신은 내용 필수
     # ... 컨트롤 AutoId, 그리드 컬럼명, 팝업 버튼 문구, 대기 시간
 ```
 

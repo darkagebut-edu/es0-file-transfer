@@ -1,0 +1,15 @@
+"""Intranet network profile."""
+
+from __future__ import annotations
+
+import dataclasses
+
+from es0_file_transfer.adapters.uia.profiles.internet import INTERNET_PROFILE
+
+INTRANET_PROFILE = dataclasses.replace(
+    INTERNET_PROFILE,
+    name="intranet",
+    login_title_re=r"업무망 로그인",
+    main_title_re=r".+ 님의 업무망 자료전송",
+    desc_required=True,
+)
