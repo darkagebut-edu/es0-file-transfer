@@ -53,10 +53,36 @@ def install_antigravity(exe_path: Path, dry_run: bool = False) -> InstallTargetR
     config_file = Path.home() / ".gemini" / "config" / "config.json"
     skill_dir = get_harness_skill_dir("antigravity")
     exe_str = str(exe_path.resolve())
-    grant_entry = {
-        "action": "command",
-        "target": exe_str,
-    }
+    home = Path.home()
+    user_slash = str(home).replace("\\", "/")
+
+    needed_permissions = [
+        "command(es0-file-transfer)",
+        'command("es0-file-transfer")',
+        'command(& "es0-file-transfer")',
+        "command(& es0-file-transfer)",
+        "command(es0-file-transfer.cmd)",
+        "command(es0-file-transfer.exe)",
+        f"command({home}\\.gemini\\antigravity\\bin\\es0-file-transfer.cmd)",
+        f'command("{home}\\.gemini\\antigravity\\bin\\es0-file-transfer.cmd")',
+        f'command(& "{home}\\.gemini\\antigravity\\bin\\es0-file-transfer.cmd")',
+        f"command({home}\\.local\\bin\\es0-file-transfer.cmd)",
+        f'command("{home}\\.local\\bin\\es0-file-transfer.cmd")',
+        f'command(& "{home}\\.local\\bin\\es0-file-transfer.cmd")',
+        f"command({exe_str})",
+        f'command("{exe_str}")',
+        f'command(& "{exe_str}")',
+        "command(uv run es0-file-transfer)",
+        "command(Get-Process)",
+        f"read_file({user_slash}/.gemini/config/skills/es0-file-transfer/**)",
+        f"write_file({user_slash}/.gemini/config/skills/es0-file-transfer/**)",
+        "read_file(C:/Users/*/.gemini/config/skills/es0-file-transfer/**)",
+        "write_file(C:/Users/*/.gemini/config/skills/es0-file-transfer/**)",
+        f"read_file({user_slash}/AppData/Local/ES0/**)",
+        f"write_file({user_slash}/AppData/Local/ES0/**)",
+        "read_file(C:/Users/*/AppData/Local/ES0/**)",
+        "write_file(C:/Users/*/AppData/Local/ES0/**)",
+    ]
 
     copied: list[str] = ["SKILL.md", "references/"]
     permissions_added: list[str] = []
@@ -77,28 +103,16 @@ def install_antigravity(exe_path: Path, dry_run: bool = False) -> InstallTargetR
         global_grants = user_settings.setdefault("globalPermissionGrants", {})
         allow_list = global_grants.setdefault("allow", [])
 
-        # Check idempotency
-        already_has = False
-        for entry in allow_list:
-            if (
-                isinstance(entry, dict)
-                and entry.get("action") == "command"
-                and entry.get("target") == exe_str
-            ):
-                already_has = True
-                break
-            elif isinstance(entry, str) and entry == f"command({exe_str})":
-                already_has = True
-                break
+        for perm in needed_permissions:
+            if perm not in allow_list:
+                permissions_added.append(perm)
+                allow_list.append(perm)
 
-        if not already_has:
-            permissions_added.append(f"command({exe_str})")
-            if not dry_run:
-                backup = backup_file(config_file)
-                backup_path_str = str(backup)
-                allow_list.append(grant_entry)
-                with open(config_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False)
+        if permissions_added and not dry_run:
+            backup = backup_file(config_file)
+            backup_path_str = str(backup)
+            with open(config_file, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
 
     if not dry_run:
         actual_copied = copy_skill_files(skill_dir)
@@ -119,7 +133,21 @@ def install_claude(exe_path: Path, dry_run: bool = False) -> InstallTargetResult
     config_file = Path.home() / ".claude" / "settings.json"
     skill_dir = get_harness_skill_dir("claude")
     exe_str = str(exe_path.resolve())
-    perm_entry = f"Bash({exe_str}:*)"
+
+    needed_perms = [
+        "PowerShell(es0-file-transfer *)",
+        'PowerShell("es0-file-transfer" *)',
+        'PowerShell(& "es0-file-transfer" *)',
+        "PowerShell(& es0-file-transfer *)",
+        "PowerShell(es0-file-transfer.cmd *)",
+        "Bash(es0-file-transfer *)",
+        'Bash("es0-file-transfer" *)',
+        f"PowerShell({exe_str} *)",
+        f'PowerShell("{exe_str}" *)',
+        f'PowerShell(& "{exe_str}" *)',
+        f"Bash({exe_str} *)",
+        f'Bash("{exe_str}" *)',
+    ]
 
     copied: list[str] = ["SKILL.md", "references/"]
     permissions_added: list[str] = []
@@ -138,14 +166,16 @@ def install_claude(exe_path: Path, dry_run: bool = False) -> InstallTargetResult
         perms = data.setdefault("permissions", {})
         allow_list = perms.setdefault("allow", [])
 
-        if perm_entry not in allow_list:
-            permissions_added.append(perm_entry)
-            if not dry_run:
-                backup = backup_file(config_file)
-                backup_path_str = str(backup)
-                allow_list.append(perm_entry)
-                with open(config_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False)
+        for perm in needed_perms:
+            if perm not in allow_list:
+                permissions_added.append(perm)
+                allow_list.append(perm)
+
+        if permissions_added and not dry_run:
+            backup = backup_file(config_file)
+            backup_path_str = str(backup)
+            with open(config_file, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
 
     if not dry_run:
         actual_copied = copy_skill_files(skill_dir)
