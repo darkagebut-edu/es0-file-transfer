@@ -1,0 +1,150 @@
+"""Release and packaging script for ES0-file-transfer intranet deployment."""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+DIST_DIR = ROOT_DIR / "dist"
+WHEELS_DIR = DIST_DIR / "wheels"
+PACKAGE_NAME = "es0-file-transfer-intranet-pkg"
+ZIP_PATH = DIST_DIR / f"{PACKAGE_NAME}.zip"
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def main() -> int:
+    print("========================================================")
+    print("  ES0-file-transfer 업무망 패키징 (Release Pipeline)")
+    print("========================================================")
+
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+    WHEELS_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 1. Build wheel and sdist
+    print("\n[1/5] Building Python package wheel and sdist...")
+    subprocess.run(["uv", "build"], cwd=str(ROOT_DIR), check=True)
+
+    # 2. Build standalone binary if not exists
+    exe_file = DIST_DIR / "es0-file-transfer.exe"
+    if not exe_file.exists():
+        print("\n[2/5] Building standalone binary es0-file-transfer.exe...")
+        subprocess.run(
+            [sys.executable, str(ROOT_DIR / "scripts" / "build.py")],
+            cwd=str(ROOT_DIR),
+            check=True,
+        )
+    else:
+        print(f"\n[2/5] Using existing binary: {exe_file} ({exe_file.stat().st_size:,} bytes)")
+
+    # 3. Ensure offline dependency wheels
+    print("\n[3/5] Verifying dependency wheels in dist/wheels...")
+    # Copy project wheel to wheels dir
+    for whl in DIST_DIR.glob("es0_file_transfer-*.whl"):
+        shutil.copy2(str(whl), str(WHEELS_DIR / whl.name))
+
+    # Download dependencies if needed
+    needed_packages = ["pydantic>=2.7.0", "pywinauto>=0.6.8", "pywin32>=306"]
+    cmd_download = [
+        sys.executable,
+        "-m",
+        "pip",
+        "download",
+        "-d",
+        str(WHEELS_DIR),
+        *needed_packages,
+    ]
+    subprocess.run(cmd_download, cwd=str(ROOT_DIR), check=True)
+
+    # 4. Prepare staging tree
+    print("\n[4/5] Staging files for intranet packaging...")
+    staging_dir = DIST_DIR / "staging" / PACKAGE_NAME
+    if staging_dir.exists():
+        shutil.rmtree(str(staging_dir))
+    staging_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy root files
+    files_to_copy = [
+        "OPENCODE_PROMPT.md",
+        "config.ini.template",
+        "install.bat",
+        "install.ps1",
+        "INTRANET_README.md",
+        "README.md",
+        "LICENSE",
+        "THIRD_PARTY_NOTICES.txt",
+        "pyproject.toml",
+        "uv.lock",
+    ]
+    for fn in files_to_copy:
+        src = ROOT_DIR / fn
+        if src.exists():
+            shutil.copy2(str(src), str(staging_dir / fn))
+
+    # Copy binary
+    shutil.copy2(str(exe_file), str(staging_dir / "es0-file-transfer.exe"))
+
+    # Copy directories
+    shutil.copytree(str(ROOT_DIR / "skill"), str(staging_dir / "skill"), dirs_exist_ok=True)
+    shutil.copytree(
+        str(ROOT_DIR / "src"),
+        str(staging_dir / "src"),
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
+        dirs_exist_ok=True,
+    )
+    shutil.copytree(str(WHEELS_DIR), str(staging_dir / "wheels"), dirs_exist_ok=True)
+
+    # Generate SHA256SUMS.txt
+    print("Generating SHA256 checksums...")
+    checksum_lines: list[str] = []
+    for p in sorted(staging_dir.rglob("*")):
+        if p.is_file():
+            rel_path = p.relative_to(staging_dir).as_posix()
+            digest = sha256_file(p)
+            checksum_lines.append(f"{digest}  {rel_path}\n")
+
+    sums_path = staging_dir / "SHA256SUMS.txt"
+    sums_path.write_text("".join(checksum_lines), encoding="utf-8")
+
+    # 5. Create ZIP archive
+    print(f"\n[5/5] Compressing package into {ZIP_PATH}...")
+    if ZIP_PATH.exists():
+        ZIP_PATH.unlink()
+
+    with zipfile.ZipFile(ZIP_PATH, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for p in sorted(staging_dir.rglob("*")):
+            if p.is_file():
+                arcname = f"{PACKAGE_NAME}/{p.relative_to(staging_dir).as_posix()}"
+                zf.write(p, arcname)
+
+    zip_digest = sha256_file(ZIP_PATH)
+    (DIST_DIR / f"{PACKAGE_NAME}.zip.sha256").write_text(
+        f"{zip_digest}  {ZIP_PATH.name}\n", encoding="utf-8"
+    )
+
+    # Clean up staging
+    shutil.rmtree(str(DIST_DIR / "staging"), ignore_errors=True)
+
+    print("\n========================================================")
+    print("  패키징 완료 (Packaging Complete)")
+    print("========================================================")
+    print(f"  Archive: {ZIP_PATH}")
+    print(f"  Size   : {ZIP_PATH.stat().st_size:,} bytes")
+    print(f"  SHA256 : {zip_digest}")
+    print("========================================================")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

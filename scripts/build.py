@@ -1,0 +1,89 @@
+"""Build script for ES0-file-transfer standalone binary."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+DIST_DIR = ROOT_DIR / "dist"
+BUILD_DIR = ROOT_DIR / "build"
+SRC_DIR = ROOT_DIR / "src"
+ENTRY_POINT = SRC_DIR / "es0_file_transfer" / "cli" / "main.py"
+
+
+def main() -> int:
+    print(f"Building es0-file-transfer binary from {ENTRY_POINT}...")
+    DIST_DIR.mkdir(parents=True, exist_ok=True)
+
+    cmd = [
+        sys.executable,
+        "-m",
+        "PyInstaller",
+        "--onefile",
+        "--console",
+        "--clean",
+        "--name",
+        "es0-file-transfer",
+        "--distpath",
+        str(DIST_DIR),
+        "--workpath",
+        str(BUILD_DIR),
+        "--specpath",
+        str(BUILD_DIR),
+        "--paths",
+        str(SRC_DIR),
+        "--copy-metadata",
+        "es0-file-transfer",
+        "--copy-metadata",
+        "pydantic",
+        "--add-data",
+        f"{ROOT_DIR / 'skill'};skill",
+        "--hidden-import",
+        "pywinauto",
+        "--hidden-import",
+        "comtypes",
+        "--hidden-import",
+        "comtypes.stream",
+        "--hidden-import",
+        "win32gui",
+        "--hidden-import",
+        "win32con",
+        "--hidden-import",
+        "win32process",
+        "--hidden-import",
+        "win32api",
+        "--hidden-import",
+        "win32clipboard",
+        "--hidden-import",
+        "pydantic",
+        str(ENTRY_POINT),
+    ]
+
+    print("Executing:", " ".join(cmd))
+    res = subprocess.run(cmd, cwd=str(ROOT_DIR))
+    if res.returncode != 0:
+        print(f"Build failed with exit code {res.returncode}")
+        return res.returncode
+
+    exe_file = DIST_DIR / "es0-file-transfer.exe"
+    if not exe_file.exists():
+        print(f"Error: Output executable not found at {exe_file}")
+        return 1
+
+    print(f"Build successful: {exe_file} ({exe_file.stat().st_size:,} bytes)")
+
+    # Smoke test the built binary
+    print("Testing built binary with --help...")
+    test_run = subprocess.run([str(exe_file), "--help"], capture_output=True, text=True)
+    if test_run.returncode != 0:
+        print(f"Binary smoke test failed (code {test_run.returncode}):\n{test_run.stderr}")
+        return test_run.returncode
+
+    print("Binary smoke test passed!")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

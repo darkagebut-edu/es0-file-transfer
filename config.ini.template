@@ -1,0 +1,33 @@
+# ES0-file-transfer 설정 템플릿 (업무망 / Intranet 환경)
+# 복사/생성 위치: %LOCALAPPDATA%\ES0\es0-file-transfer\config.ini
+# 자동 생성 명령: es0-file-transfer setup config --profile intranet
+
+[ftc]
+# 자료교환클라이언트 실행 파일 경로 (자동 감지되므로 비어있어도 됩니다)
+program_path = C:\자료교환클라이언트\FTC_Client_Main.exe
+# 프로필: 업무망이므로 intranet
+profile = intranet
+# 자료교환클라이언트 로그인 계정 ID
+user_id = 
+# 자료교환클라이언트 로그인 계정 비밀번호 (평문 저장 주의, 타인 유출 금지)
+user_pw = 
+
+[behavior]
+# 창 모드: minimized (최소화), offscreen (화면 밖), normal (표준)
+window_mode = minimized
+keep_running = true
+kill_hung_instance = true
+login_timeout_sec = 30
+ui_timeout_sec = 15
+download_wait_sec = 60
+
+[send]
+title_prefix = 망간전송 자동화
+verify = true
+
+[receive]
+max_items = 20
+on_conflict = suffix
+
+[clipboard]
+max_chars = 100000

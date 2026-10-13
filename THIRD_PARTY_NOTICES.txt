@@ -1,0 +1,24 @@
+Third Party Notices and Licenses for ES0-file-transfer
+======================================================
+
+This package bundles and utilizes several open-source libraries:
+
+1. pywinauto
+   License: BSD 3-Clause
+   Copyright (c) 2006-2024, Mark Mc Mahon and pywinauto contributors
+
+2. pywin32
+   License: Python Software Foundation (PSF) License
+   Copyright (c) Mark Hammond and contributors
+
+3. pydantic
+   License: MIT License
+   Copyright (c) 2017 to present Samuel Colvin and other contributors
+
+4. comtypes
+   License: MIT License
+   Copyright (c) 2006-2024 Thomas Heller and contributors
+
+5. PyInstaller Bootloader
+   License: GPL-2.0 with Bootloader Exception (permits free distribution of compiled executables)
+   Copyright (c) 2010-2024 PyInstaller Development Team

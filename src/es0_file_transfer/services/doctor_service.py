@@ -109,7 +109,7 @@ class DoctorService:
         )
 
         # 7. harness checks
-        for h_name in ["antigravity", "claude"]:
+        for h_name in ["antigravity", "claude", "opencode"]:
             s_dir = get_harness_skill_dir(h_name)
             s_installed = (s_dir / "SKILL.md").exists()
             checks.append(

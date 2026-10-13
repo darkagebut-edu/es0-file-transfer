@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime
 import json
 import shutil
+import sys
 from pathlib import Path
 
 from es0_file_transfer.core.errors import Es0Error
@@ -23,14 +24,28 @@ def backup_file(file_path: Path) -> Path:
 def copy_skill_files(target_dir: Path, skill_source_dir: Path | None = None) -> list[str]:
     """Copy SKILL.md and references to target harness skill directory."""
     if skill_source_dir is None:
-        # Look in repository skill/ directory
-        curr = Path(__file__).resolve().parent
-        for _ in range(5):
-            candidate = curr / "skill"
-            if candidate.exists() and (candidate / "SKILL.md").exists():
-                skill_source_dir = candidate
-                break
-            curr = curr.parent
+        # 1. Check next to sys.executable (packaged release directory)
+        exe_dir = Path(sys.executable).resolve().parent
+        if (exe_dir / "skill" / "SKILL.md").exists():
+            skill_source_dir = exe_dir / "skill"
+
+        # 2. Check sys._MEIPASS (PyInstaller bundled data)
+        if skill_source_dir is None and hasattr(sys, "_MEIPASS"):
+            mei_dir = getattr(sys, "_MEIPASS", None)
+            if mei_dir:
+                mei_skill = Path(mei_dir) / "skill"
+                if (mei_skill / "SKILL.md").exists():
+                    skill_source_dir = mei_skill
+
+        # 3. Look in repository skill/ directory relative to __file__
+        if skill_source_dir is None:
+            curr = Path(__file__).resolve().parent
+            for _ in range(5):
+                candidate = curr / "skill"
+                if candidate.exists() and (candidate / "SKILL.md").exists():
+                    skill_source_dir = candidate
+                    break
+                curr = curr.parent
 
     copied_files: list[str] = []
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -210,18 +225,30 @@ def install_opencode(exe_path: Path, dry_run: bool = False) -> InstallTargetResu
                 "E_CONFIG",
                 f"Failed to parse opencode config {config_file}: {e}",
             ) from e
+    else:
+        data = {}
 
-        perms = data.setdefault("permission", {})
-        bash_perms = perms.setdefault("bash", {})
-        key = f"{exe_str} *"
+    perms = data.setdefault("permission", {})
+    bash_perms = perms.setdefault("bash", {})
+    needed_keys = [
+        f"{exe_str} *",
+        "es0-file-transfer *",
+        "es0-file-transfer.cmd *",
+        "es0-file-transfer.exe *",
+    ]
+    for key in needed_keys:
         if key not in bash_perms:
             permissions_added.append(key)
-            if not dry_run:
-                backup = backup_file(config_file)
-                backup_path_str = str(backup)
-                bash_perms[key] = "allow"
-                with open(config_file, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False)
+            bash_perms[key] = "allow"
+
+    if permissions_added and not dry_run:
+        if config_file.exists():
+            backup = backup_file(config_file)
+            backup_path_str = str(backup)
+        else:
+            config_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(config_file, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
 
     if not dry_run:
         actual_copied = copy_skill_files(skill_dir)
