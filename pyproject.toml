@@ -1,6 +1,6 @@
 [project]
 name = "es0-file-transfer"
-version = "0.1.0"
+version = "0.1.1"
 description = "ES0-file-transfer CLI and Skill for Hunesion FTC/i-oneNet"
 readme = "README.md"
 requires-python = ">=3.12"
