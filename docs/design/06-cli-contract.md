@@ -124,19 +124,22 @@ send PATH [PATH ...] [--title PREFIX] [--desc TEXT] [--no-verify] [--dry-run]
 ### 5.2 `receive`
 
 ```text
-receive --dest DIR [--since T] [--until T] [--name-regex RE] [--title-contains TEXT] [--id ID ...]
+receive [--dest DIR] [--since T] [--until T] [--name-regex RE] [--title-contains TEXT] [--id ID ...]
         [--max N] [--on-conflict suffix|skip|overwrite] [--dry-run]
 ```
 
 | 인자 | 기본 | 설명 |
 |---|---|---|
-| `--dest` | 필수 | 최종 저장 폴더. 없으면 생성 |
+| `--dest` | 망간SW 다운로드 폴더 | 최종 저장 폴더. 생략 시 또는 망간SW 다운로드 폴더와 같으면 파일 이동 생략 |
 | `--since`, `--until` | — | 게시물 "보낸 날짜" 기준 |
 | `--name-regex` | — | 첨부 파일명 정규식 |
 | `--title-contains` | — | 게시물 제목 부분 일치(대소문자 무시). TX_ID 추적용 |
 | `--id` | — | `post_id` 또는 `file_id`. 반복 가능 |
 | `--max` | 20 | 1~100 |
 | `--on-conflict` | `suffix` | 목적지에 같은 이름이 있을 때 |
+
+다운로드 위치에서 다른 위치로 이동시킬 필요가 없는 경우(`--dest` 미지정 또는 `--dest`가 망간SW 다운로드 폴더와 동일) '파일 이동' 과정을 생략하고 그 자리에서 해시·크기를 산출합니다.
+
 
 `data`:
 

@@ -25,10 +25,11 @@ es0-file-transfer send "D:\work\report.pdf" "D:\work\data.csv" --title "기상�
 
 ### 2. 파일 수신 (`receive`)
 ```bash
-# 1단계: 후보 확인 (dry-run)
-es0-file-transfer receive --dest "D:\download" --since "2026-10-12T09:00" --dry-run
+# 1단계: 후보 확인 (dry-run, --dest 생략 시 망간SW 다운로드 폴더 유지)
+es0-file-transfer receive --since "2026-10-12T09:00" --dry-run
 
-# 2단계: 실제 다운로드 및 이동
+# 2단계: 실제 다운로드 (--dest 지정 시 해당 폴더로 이동, 생략 시 다운로드 폴더 유지)
+es0-file-transfer receive --since "2026-10-12T09:00" --on-conflict suffix
 es0-file-transfer receive --dest "D:\download" --since "2026-10-12T09:00" --on-conflict suffix
 ```
 

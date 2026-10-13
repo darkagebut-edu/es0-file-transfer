@@ -108,6 +108,11 @@ def relocate_file(
     Returns (final_path, size, sha256).
     """
     dest_dir.mkdir(parents=True, exist_ok=True)
+    if source_file.parent.resolve() == dest_dir.resolve():
+        size = source_file.stat().st_size
+        sha256 = compute_sha256(source_file)
+        return source_file, size, sha256
+
     target_path = resolve_conflict_path(dest_dir, source_file.name, on_conflict)
 
     if target_path is None:

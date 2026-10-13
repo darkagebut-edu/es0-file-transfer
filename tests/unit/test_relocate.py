@@ -45,3 +45,24 @@ def test_relocate_conflict_skip(tmp_path):
     assert not new_download.exists()
     # Verify existing file preserved
     assert existing.read_text() == "existing content"
+
+
+def test_relocate_same_directory(tmp_path):
+    download_dir = tmp_path / "downloads"
+    download_dir.mkdir()
+    f = download_dir / "already_here.txt"
+    f.write_text("stay in place", encoding="utf-8")
+
+    # When source_file is already in dest_dir, relocation should be skipped
+    final_path, size, sha256 = relocate_file(f, download_dir, on_conflict="suffix")
+    assert final_path == f
+    assert final_path.exists()
+    assert size == len("stay in place".encode("utf-8"))
+    assert not (download_dir / "already_here (1).txt").exists()
+
+    # Even with on_conflict='skip', it should not raise ConflictSkipError or unlink
+    final_path_skip, size_skip, sha_skip = relocate_file(f, download_dir, on_conflict="skip")
+    assert final_path_skip == f
+    assert f.exists()
+    assert size_skip == size
+    assert sha_skip == sha256

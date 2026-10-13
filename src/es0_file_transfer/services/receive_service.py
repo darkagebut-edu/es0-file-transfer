@@ -15,6 +15,7 @@ from es0_file_transfer.core.selection import (
 )
 from es0_file_transfer.infra.relocate import (
     ConflictSkipError,
+    compute_sha256,
     relocate_file,
     snapshot_dir,
     wait_new_file,
@@ -28,15 +29,20 @@ class ReceiveService:
 
     def execute(
         self,
-        dest: Path,
-        filter_rule: SelectionFilter,
+        dest: Path | None = None,
+        filter_rule: SelectionFilter | None = None,
         max_items: int = 20,
         on_conflict: str = "suffix",
         dry_run: bool = False,
     ) -> ReceiveData:
+        if filter_rule is None:
+            filter_rule = SelectionFilter()
+
         self.driver.ensure_session()
         settings = self.driver.get_settings()
         download_dir = settings.download_dir
+        effective_dest = dest if dest is not None else download_dir
+        is_same_dir = (dest is None) or (dest.resolve() == download_dir.resolve())
 
         inbox_posts = self.driver.list_inbox(limit=max(max_items * 2, 50))
 
@@ -65,7 +71,7 @@ class ReceiveService:
             raw_posts,
             filter_rule,
             max_items=max_items,
-            dest=dest,
+            dest=effective_dest,
             on_conflict=on_conflict,
         )
 
@@ -84,14 +90,14 @@ class ReceiveService:
         if dry_run:
             return ReceiveData(
                 source_dir=str(download_dir),
-                dest=str(dest.resolve()),
+                dest=str(effective_dest.resolve()),
                 filters=filters_dict,
                 summary=summary,
                 items=planned_items,
             )
 
         # Real execution: download each planned item
-        dest.mkdir(parents=True, exist_ok=True)
+        effective_dest.mkdir(parents=True, exist_ok=True)
         executed_items: list[ReceiveItem] = []
         downloaded_count = 0
         failed_count = 0
@@ -125,7 +131,14 @@ class ReceiveService:
             try:
                 self.driver.download(matched_post, matched_att)
                 new_file = wait_new_file(download_dir, item.file_name, before_snap, timeout_sec=60)
-                final_path, size, sha256 = relocate_file(new_file, dest, on_conflict=on_conflict)
+                if is_same_dir:
+                    size = new_file.stat().st_size
+                    sha256 = compute_sha256(new_file)
+                    final_path = new_file
+                else:
+                    final_path, size, sha256 = relocate_file(
+                        new_file, effective_dest, on_conflict=on_conflict
+                    )
                 item_ok = item.model_copy(
                     update={
                         "status": "ok",
@@ -156,7 +169,7 @@ class ReceiveService:
 
         res = ReceiveData(
             source_dir=str(download_dir),
-            dest=str(dest.resolve()),
+            dest=str(effective_dest.resolve()),
             filters=filters_dict,
             summary=final_summary,
             items=executed_items,

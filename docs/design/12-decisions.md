@@ -19,7 +19,7 @@
 | D-11 | 위치 | `D:\02. Anti_Gravity\ES0-file-transfer` | |
 | D-12 | 버전 | SemVer 0.1.0 시작, `pyproject.toml` 단일 원천, 배포 문서에 버전 미기재, 테스트로 검사 | v2 동기화 부담 제거 |
 | D-13 | 테스트 | 단위 / 계약(가짜 드라이버) / 실측(live) 3계층, ruff, mypy, pre-commit | |
-| D-14 | 수신 정책 | `--dest` 필수, 필터 없으면 0회만, 필터 있으면 횟수 무관(한도 도달 skip), ISO 8601 시각, `--on-conflict`, `--max 20`, `--dry-run` | |
+| D-14 | 수신 정책 | `--dest` 선택(기본: 망간SW 다운로드 폴더 유지), 필터 없으면 0회만, 필터 있으면 횟수 무관(한도 도달 skip), ISO 8601 시각, `--on-conflict`, `--max 20`, `--dry-run` | |
 | D-15 | 송신 정책 | 차단 확장자 검사는 망간SW에 맡김. TX_ID `망간전송 자동화 - YYYY-MM-DD HH:MM:SS` 유지 | |
 | D-16 | 망별 UI 차이 | 코드에 `internet`/`intranet` 프로필, config에서 선택 | 외부 셀렉터 파일 방식 기각 |
 | D-17 | Git 운영 | main + 짧은 작업 브랜치, Conventional Commits, `vX.Y.Z` 태그, 산출물 미커밋, 원격 없음 | |

@@ -28,10 +28,10 @@ send PATH [PATH ...] [--title PREFIX] [--desc TEXT] [--no-verify] [--dry-run]
 
 ### `receive`
 ```text
-receive --dest DIR [--since T] [--until T] [--name-regex RE] [--title-contains TEXT] [--id ID ...]
+receive [--dest DIR] [--since T] [--until T] [--name-regex RE] [--title-contains TEXT] [--id ID ...]
         [--max N] [--on-conflict suffix|skip|overwrite] [--dry-run]
 ```
-- `--dest`: 다운로드된 파일을 최종 이동할 목적지 디렉터리 (필수)
+- `--dest`: 다운로드된 파일을 최종 이동할 목적지 디렉터리 (선택, 기본: 망간SW 다운로드 폴더. 지정하지 않거나 다운로드 폴더와 같으면 파일 이동 생략)
 - `--since`, `--until`: 보낸 시각 범위 (ISO 8601: `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM`, `YYYY-MM-DDTHH:MM:SS`)
 - `--name-regex`: 첨부 파일명 정규식 필터
 - `--title-contains`: 게시물 제목 부분 일치 필터

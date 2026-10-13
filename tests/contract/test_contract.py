@@ -100,6 +100,102 @@ def test_receive_dry_run(tmp_path, fake_driver, capsys):
     assert not any(call[0] == "download" for call in fake_driver.calls)
 
 
+def test_receive_dry_run_without_dest(fake_driver, capsys):
+    ret = main(["receive", "--dry-run"], driver=fake_driver)
+    assert ret == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    out_json = json.loads(captured.out)
+    assert out_json["ok"] is True
+    assert out_json["data"]["dest"] == str(fake_driver.get_settings().download_dir.resolve())
+    assert out_json["data"]["source_dir"] == str(fake_driver.get_settings().download_dir)
+    assert out_json["data"]["summary"]["downloaded"] == 1
+
+
+def test_receive_real_skip_relocate_when_dest_omitted(tmp_path, fake_driver, capsys, monkeypatch):
+    download_dir = fake_driver.get_settings().download_dir
+
+    orig_download = fake_driver.download
+
+    def mock_download(post, attachment):
+        orig_download(post, attachment)
+        f = download_dir / attachment.name
+        f.write_text("sample content", encoding="utf-8")
+
+    monkeypatch.setattr(fake_driver, "download", mock_download)
+
+    ret = main(["receive"], driver=fake_driver)
+    assert ret == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    out_json = json.loads(captured.out)
+    assert out_json["ok"] is True
+    assert out_json["data"]["summary"]["downloaded"] == 1
+    dl_item = out_json["data"]["items"][0]
+    assert dl_item["status"] == "ok"
+    expected_path = download_dir / "report.pdf"
+    assert dl_item["final_path"] == str(expected_path)
+    assert expected_path.exists()
+    assert not (download_dir / "report (1).pdf").exists()
+
+
+def test_receive_real_skip_relocate_when_dest_matches_download_dir(
+    tmp_path, fake_driver, capsys, monkeypatch
+):
+    download_dir = fake_driver.get_settings().download_dir
+
+    orig_download = fake_driver.download
+
+    def mock_download(post, attachment):
+        orig_download(post, attachment)
+        f = download_dir / attachment.name
+        f.write_text("sample content", encoding="utf-8")
+
+    monkeypatch.setattr(fake_driver, "download", mock_download)
+
+    ret = main(["receive", "--dest", str(download_dir)], driver=fake_driver)
+    assert ret == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    out_json = json.loads(captured.out)
+    assert out_json["ok"] is True
+    assert out_json["data"]["summary"]["downloaded"] == 1
+    dl_item = out_json["data"]["items"][0]
+    assert dl_item["status"] == "ok"
+    expected_path = download_dir / "report.pdf"
+    assert dl_item["final_path"] == str(expected_path)
+    assert expected_path.exists()
+    assert not (download_dir / "report (1).pdf").exists()
+
+
+def test_receive_real_relocates_when_dest_is_different(tmp_path, fake_driver, capsys, monkeypatch):
+    download_dir = fake_driver.get_settings().download_dir
+    dest_dir = tmp_path / "custom_dest"
+
+    orig_download = fake_driver.download
+
+    def mock_download(post, attachment):
+        orig_download(post, attachment)
+        f = download_dir / attachment.name
+        f.write_text("sample content", encoding="utf-8")
+
+    monkeypatch.setattr(fake_driver, "download", mock_download)
+
+    ret = main(["receive", "--dest", str(dest_dir)], driver=fake_driver)
+    assert ret == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    out_json = json.loads(captured.out)
+    assert out_json["ok"] is True
+    assert out_json["data"]["summary"]["downloaded"] == 1
+    dl_item = out_json["data"]["items"][0]
+    assert dl_item["status"] == "ok"
+    expected_path = dest_dir / "report.pdf"
+    assert dl_item["final_path"] == str(expected_path)
+    assert expected_path.exists()
+    assert not (download_dir / "report.pdf").exists()
+
+
 def test_clipboard_dry_run(fake_driver, capsys):
     ret = main(["clipboard", "--text", "Sample clipboard", "--dry-run"], driver=fake_driver)
     assert ret == 0
