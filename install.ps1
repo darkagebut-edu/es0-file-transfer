@@ -14,6 +14,17 @@ if (-not (Test-Path $ExePath)) {
     exit 1
 }
 
+# 사용자 PATH에 설치 폴더 등록 (다른 작업 디렉터리에서도 호출 가능하도록)
+try {
+    $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    if ($UserPath -notlike "*$ScriptDir*") {
+        [Environment]::SetEnvironmentVariable("Path", "$ScriptDir;$UserPath", "User")
+        Write-Host "[INFO] 사용자 환경변수 PATH에 실행 경로가 추가되었습니다: $ScriptDir" -ForegroundColor Green
+    }
+} catch {
+    Write-Host "[WARN] 사용자 PATH 등록 건너뜀: $_" -ForegroundColor Yellow
+}
+
 Write-Host "`n[1/4] 바이너리 동작 확인..." -ForegroundColor Yellow
 & $ExePath version
 

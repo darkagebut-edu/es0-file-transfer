@@ -11,6 +11,8 @@ def test_docs_do_not_hardcode_version():
         root / "README.md",
         root / "skill" / "SKILL.md",
         root / "skill" / "references" / "cli.md",
+        root / "OPENCODE_PROMPT.md",
+        root / "INTRANET_README.md",
     ]
 
     for doc in docs_to_check:

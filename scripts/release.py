@@ -36,9 +36,18 @@ def main() -> int:
     print("\n[1/5] Building Python package wheel and sdist...")
     subprocess.run(["uv", "build"], cwd=str(ROOT_DIR), check=True)
 
-    # 2. Build standalone binary if not exists
+    # 2. Build standalone binary if not exists or source changed
     exe_file = DIST_DIR / "es0-file-transfer.exe"
-    if not exe_file.exists():
+    rebuild_binary = "--rebuild-binary" in sys.argv
+    if not rebuild_binary and exe_file.exists():
+        exe_mtime = exe_file.stat().st_mtime
+        for src_f in (ROOT_DIR / "src").rglob("*.py"):
+            if src_f.stat().st_mtime > exe_mtime:
+                rebuild_binary = True
+                print(f"[2/5] Source file {src_f.name} is newer than binary. Rebuilding...")
+                break
+
+    if not exe_file.exists() or rebuild_binary:
         print("\n[2/5] Building standalone binary es0-file-transfer.exe...")
         subprocess.run(
             [sys.executable, str(ROOT_DIR / "scripts" / "build.py")],
@@ -46,7 +55,7 @@ def main() -> int:
             check=True,
         )
     else:
-        print(f"\n[2/5] Using existing binary: {exe_file} ({exe_file.stat().st_size:,} bytes)")
+        print(f"\n[2/5] Using up-to-date binary: {exe_file} ({exe_file.stat().st_size:,} bytes)")
 
     # 3. Ensure offline dependency wheels
     print("\n[3/5] Verifying dependency wheels in dist/wheels...")

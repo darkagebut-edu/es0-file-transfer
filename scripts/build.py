@@ -17,10 +17,17 @@ def main() -> int:
     print(f"Building es0-file-transfer binary from {ENTRY_POINT}...")
     DIST_DIR.mkdir(parents=True, exist_ok=True)
 
+    import shutil
+
+    if shutil.which("pyinstaller"):
+        base_cmd = ["pyinstaller"]
+    elif shutil.which("uv"):
+        base_cmd = ["uv", "run", "--with", "pyinstaller", "pyinstaller"]
+    else:
+        base_cmd = [sys.executable, "-m", "PyInstaller"]
+
     cmd = [
-        sys.executable,
-        "-m",
-        "PyInstaller",
+        *base_cmd,
         "--onefile",
         "--console",
         "--clean",

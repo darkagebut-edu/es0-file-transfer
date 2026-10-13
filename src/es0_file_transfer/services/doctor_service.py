@@ -121,6 +121,67 @@ class DoctorService:
                 )
             )
 
+            p_ok = False
+            p_detail = ""
+            if h_name == "opencode":
+                cfg_f = Path.home() / ".config" / "opencode" / "opencode.json"
+                if cfg_f.exists():
+                    try:
+                        c_data = json.loads(cfg_f.read_text(encoding="utf-8"))
+                        b_perms = c_data.get("permission", {}).get("bash", {})
+                        if any("es0-file-transfer" in k for k in b_perms):
+                            p_ok = True
+                            p_detail = f"Permissions found in {cfg_f}"
+                        else:
+                            p_detail = f"es0-file-transfer permission missing in {cfg_f}"
+                    except Exception as e:
+                        p_detail = f"Error reading {cfg_f}: {e}"
+                else:
+                    p_detail = f"Config file not found: {cfg_f}"
+            elif h_name == "claude":
+                cfg_f = Path.home() / ".claude" / "settings.json"
+                if cfg_f.exists():
+                    try:
+                        c_data = json.loads(cfg_f.read_text(encoding="utf-8"))
+                        a_perms = c_data.get("permissions", {}).get("allow", [])
+                        if any("es0-file-transfer" in str(k) for k in a_perms):
+                            p_ok = True
+                            p_detail = f"Permissions found in {cfg_f}"
+                        else:
+                            p_detail = f"es0-file-transfer permission missing in {cfg_f}"
+                    except Exception as e:
+                        p_detail = f"Error reading {cfg_f}: {e}"
+                else:
+                    p_detail = f"Config file not found: {cfg_f}"
+            elif h_name == "antigravity":
+                cfg_f = Path.home() / ".gemini" / "antigravity" / "config.json"
+                if cfg_f.exists():
+                    try:
+                        c_data = json.loads(cfg_f.read_text(encoding="utf-8"))
+                        a_perms = (
+                            c_data.get("userSettings", {})
+                            .get("globalPermissionGrants", {})
+                            .get("allow", [])
+                        )
+                        if any("es0-file-transfer" in str(k) for k in a_perms):
+                            p_ok = True
+                            p_detail = f"Permissions found in {cfg_f}"
+                        else:
+                            p_detail = f"es0-file-transfer permission missing in {cfg_f}"
+                    except Exception as e:
+                        p_detail = f"Error reading {cfg_f}: {e}"
+                else:
+                    p_detail = f"Config file not found: {cfg_f}"
+
+            checks.append(
+                CheckItem(
+                    id=f"harness.{h_name}.permissions",
+                    ok=p_ok,
+                    detail=p_detail,
+                    fix=f"Run `setup install --target {h_name}`" if not p_ok else None,
+                )
+            )
+
         dump_path_str: str | None = None
         if dump_ui_path:
             dump_data: dict[str, Any] = {}

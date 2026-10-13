@@ -32,4 +32,8 @@ def test_install_opencode(tmp_path: Path, monkeypatch):
     assert cfg_file.exists()
     data = json.loads(cfg_file.read_text(encoding="utf-8"))
     assert data["permission"]["bash"][f"{exe.resolve()} *"] == "allow"
+    assert data["permission"]["bash"][f'"{exe.resolve()}" *'] == "allow"
     assert data["permission"]["bash"]["es0-file-transfer.exe *"] == "allow"
+    assert data["permission"]["bash"][".\\es0-file-transfer.exe *"] == "allow"
+    assert data["permission"]["bash"]["./es0-file-transfer.exe *"] == "allow"
+    assert data["permission"]["bash"]["python -m es0_file_transfer *"] == "allow"

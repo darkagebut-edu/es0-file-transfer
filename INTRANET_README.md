@@ -12,8 +12,7 @@
 - `OPENCODE_PROMPT.md` : **opencode에 직접 주입하여 자동 설치를 지시하는 프롬프트**
 - `install.bat` / `install.ps1` : 더블 클릭으로 실행 가능한 원클릭 설치 스크립트
 - `config.ini.template` : 업무망(intranet) 기본 설정 템플릿
-- `wheels/` : 오프라인 Python 환경용 의존성 휠 모음 (`pydantic`, `pywinauto`, `pywin32` 등)
-- `dist/` : `es0_file_transfer` 휠 및 sdist 배포본
+- `wheels/` : 오프라인 Python 환경용 의존성 및 패키지 휠 모음 (`es0-file-transfer`, `pydantic`, `pywinauto`, `pywin32` 등)
 - `src/` : 순수 Python 소스 코드
 - `SHA256SUMS.txt` : 번들 파일 무결성 검증 해시
 

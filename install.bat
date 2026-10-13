@@ -13,6 +13,10 @@ if not exist "es0-file-transfer.exe" (
     exit /b 1
 )
 
+echo [PATH 등록 확인]
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$d = '%~dp0'.TrimEnd('\'); $p = [Environment]::GetEnvironmentVariable('Path', 'User'); if ($p -notlike ('*' + $d + '*')) { [Environment]::SetEnvironmentVariable('Path', $d + ';' + $p, 'User'); Write-Host '[INFO] 사용자 PATH에 실행 파일 폴더가 등록되었습니다.' -ForegroundColor Green }"
+echo.
+
 echo [1/4] 바이너리 동작 확인...
 es0-file-transfer.exe version
 if errorlevel 1 (

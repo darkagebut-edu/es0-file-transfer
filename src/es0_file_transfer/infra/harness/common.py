@@ -230,11 +230,34 @@ def install_opencode(exe_path: Path, dry_run: bool = False) -> InstallTargetResu
 
     perms = data.setdefault("permission", {})
     bash_perms = perms.setdefault("bash", {})
+    exe_str_fwd = exe_str.replace("\\", "/")
     needed_keys = [
+        # Absolute path (unquoted and quoted, backslash and slash)
         f"{exe_str} *",
+        f'"{exe_str}" *',
+        f"{exe_str_fwd} *",
+        f'"{exe_str_fwd}" *',
+        # Bare commands
         "es0-file-transfer *",
+        '"es0-file-transfer" *',
         "es0-file-transfer.cmd *",
+        '"es0-file-transfer.cmd" *',
         "es0-file-transfer.exe *",
+        '"es0-file-transfer.exe" *',
+        # Relative commands (Windows .\ and Unix ./)
+        ".\\es0-file-transfer.exe *",
+        '".\\es0-file-transfer.exe" *',
+        "./es0-file-transfer.exe *",
+        '"./es0-file-transfer.exe" *',
+        ".\\es0-file-transfer *",
+        '".\\es0-file-transfer" *',
+        "./es0-file-transfer *",
+        '"./es0-file-transfer" *',
+        # Python module invocation
+        "python -m es0_file_transfer *",
+        "python.exe -m es0_file_transfer *",
+        "py -m es0_file_transfer *",
+        "uv run es0-file-transfer *",
     ]
     for key in needed_keys:
         if key not in bash_perms:
