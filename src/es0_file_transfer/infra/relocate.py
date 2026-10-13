@@ -10,6 +10,7 @@ from typing import Set
 
 from es0_file_transfer.core.errors import Es0Error
 from es0_file_transfer.core.naming import resolve_conflict_path
+from es0_file_transfer.infra.paths import is_same_path
 
 
 def compute_sha256(path: Path) -> str:
@@ -107,8 +108,14 @@ def relocate_file(
     Relocate downloaded file to destination directory.
     Returns (final_path, size, sha256).
     """
+    if dest_dir.is_file():
+        raise Es0Error(
+            "E_FS",
+            f"Destination '{dest_dir}' is an existing file, not a directory",
+            hint="Ensure destination is a directory",
+        )
     dest_dir.mkdir(parents=True, exist_ok=True)
-    if source_file.parent.resolve() == dest_dir.resolve():
+    if is_same_path(source_file.parent, dest_dir):
         size = source_file.stat().st_size
         sha256 = compute_sha256(source_file)
         return source_file, size, sha256

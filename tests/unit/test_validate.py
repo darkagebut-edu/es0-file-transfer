@@ -91,3 +91,10 @@ def test_validate_time_range():
 
     with pytest.raises(Es0Error):
         validate_time_range("2026-10-15", "2026-10-10")
+
+
+def test_validate_path_empty():
+    with pytest.raises(Es0Error) as exc_info:
+        validate_path("", field_name="path", must_exist=False)
+    assert exc_info.value.code == "E_INPUT"
+    assert "must not be empty" in exc_info.value.message

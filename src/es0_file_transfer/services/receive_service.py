@@ -13,6 +13,7 @@ from es0_file_transfer.core.selection import (
     SelectionFilter,
     select_receive_items,
 )
+from es0_file_transfer.infra.paths import is_same_path
 from es0_file_transfer.infra.relocate import (
     ConflictSkipError,
     compute_sha256,
@@ -42,7 +43,13 @@ class ReceiveService:
         settings = self.driver.get_settings()
         download_dir = settings.download_dir
         effective_dest = dest if dest is not None else download_dir
-        is_same_dir = (dest is None) or (dest.resolve() == download_dir.resolve())
+        if effective_dest.is_file():
+            raise Es0Error(
+                "E_INPUT",
+                f"Destination path must be a directory, but is an existing file: {effective_dest}",
+                hint="Specify a valid directory path for dest",
+            )
+        is_same_dir = (dest is None) or is_same_path(dest, download_dir)
 
         inbox_posts = self.driver.list_inbox(limit=max(max_items * 2, 50))
 

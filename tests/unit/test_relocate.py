@@ -66,3 +66,26 @@ def test_relocate_same_directory(tmp_path):
     assert f.exists()
     assert size_skip == size
     assert sha_skip == sha256
+
+    # With on_conflict='overwrite', it also stays in place
+    final_path_ow, size_ow, sha_ow = relocate_file(f, download_dir, on_conflict="overwrite")
+    assert final_path_ow == f
+    assert f.exists()
+    assert size_ow == size
+    assert sha_ow == sha256
+
+
+def test_relocate_dest_is_file(tmp_path):
+    download_dir = tmp_path / "downloads"
+    download_dir.mkdir()
+    f = download_dir / "sample.txt"
+    f.write_text("content", encoding="utf-8")
+
+    dest_file = tmp_path / "existing_dest.txt"
+    dest_file.write_text("existing", encoding="utf-8")
+
+    from es0_file_transfer.core.errors import Es0Error
+
+    with pytest.raises(Es0Error) as exc_info:
+        relocate_file(f, dest_file, on_conflict="suffix")
+    assert exc_info.value.code == "E_FS"

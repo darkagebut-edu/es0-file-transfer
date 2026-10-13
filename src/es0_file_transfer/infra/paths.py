@@ -42,3 +42,11 @@ def get_harness_skill_dir(harness_name: str) -> Path:
         return home / ".config" / "opencode" / "skills" / "es0-file-transfer"
     else:
         raise ValueError(f"Unknown harness: {harness_name}")
+
+
+def is_same_path(p1: Path, p2: Path) -> bool:
+    """Return True if both paths resolve to the same filesystem location."""
+    try:
+        return os.path.samefile(p1, p2)
+    except (FileNotFoundError, ValueError, OSError):
+        return p1.resolve() == p2.resolve()

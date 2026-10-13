@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
+from es0_file_transfer.core.errors import Es0Error
 from es0_file_transfer.core.models import ReceiveData
 from es0_file_transfer.core.selection import SelectionFilter
 from es0_file_transfer.core.validate import (
@@ -50,11 +52,16 @@ def register(parser: argparse.ArgumentParser) -> None:
 
 
 def execute(args: argparse.Namespace, config: AppConfig, driver: FtcDriver) -> ReceiveData:
-    dest_path = (
-        validate_path(args.dest, field_name="--dest", must_exist=False)
-        if args.dest is not None
-        else None
-    )
+    dest_path: Path | None = None
+    if args.dest is not None:
+        dest_path = validate_path(args.dest, field_name="--dest", must_exist=False)
+        for p in [dest_path, *dest_path.parents]:
+            if p.is_file():
+                raise Es0Error(
+                    "E_INPUT",
+                    f"--dest must be a directory path, but '{p}' is an existing file",
+                    hint="Specify a valid directory path for --dest",
+                )
 
     since_dt, until_dt = validate_time_range(args.since, args.until)
 

@@ -93,6 +93,12 @@ def sanitize_desc(desc: str | None) -> str:
 def validate_path(path_str: str, field_name: str = "path", must_exist: bool = True) -> Path:
     """Validate path string: reject wildcards, resolve to absolute Path."""
     validate_string(path_str, field_name)
+    if not path_str.strip():
+        raise Es0Error(
+            "E_INPUT",
+            f"{field_name} must not be empty",
+            hint="Specify a valid non-empty path",
+        )
     if "*" in path_str or "?" in path_str:
         raise Es0Error(
             "E_INPUT",
