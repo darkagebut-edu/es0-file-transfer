@@ -2,9 +2,11 @@
 config.ini
 *.es0bak-*
 
-# 빌드 산출물 (exe는 git에 넣지 않는다)
+# 빌드 산출물 및 미사용 보관함 (exe는 git에 넣지 않는다)
 dist/
 build/
+old/
+**/old/
 *.spec
 *.exe
 _build_info.py
