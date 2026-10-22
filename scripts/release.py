@@ -6,6 +6,7 @@ import hashlib
 import shutil
 import subprocess
 import sys
+import tomllib
 import zipfile
 from pathlib import Path
 
@@ -13,7 +14,11 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DIST_DIR = ROOT_DIR / "dist"
 WHEELS_DIR = DIST_DIR / "wheels"
 PACKAGE_NAME = "es0-file-transfer-intranet-pkg"
-ZIP_PATH = DIST_DIR / f"{PACKAGE_NAME}.zip"
+
+
+def get_project_version() -> str:
+    pyproject = tomllib.loads((ROOT_DIR / "pyproject.toml").read_text(encoding="utf-8"))
+    return str(pyproject["project"]["version"])
 
 
 def sha256_file(path: Path) -> str:
@@ -24,9 +29,32 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def build_versioned_prompt_text(version: str, zip_name: str) -> str:
+    template_path = ROOT_DIR / "OPENCODE_PROMPT.md"
+    base_text = template_path.read_text(encoding="utf-8") if template_path.exists() else ""
+    header = (
+        f"# ES0-file-transfer v{version} 업무망(Intranet) 에이전트 자동 설치 프롬프트\n\n"
+        f"- **대상 패키지 파일**: `{zip_name}`\n"
+        f"- **대상 버전**: `v{version}`\n\n"
+    )
+    # Replace generic title and wildcard zip reference with exact versioned filename hint
+    lines = base_text.splitlines()
+    body = "\n".join(lines[1:]) if lines and lines[0].startswith("# ") else base_text
+    body = body.replace(
+        "`es0-file-transfer*intranet*.zip`",
+        f"`{zip_name}` (또는 `es0-file-transfer*intranet*.zip`)",
+    )
+    return header + body.lstrip("\n") + "\n"
+
+
 def main() -> int:
+    version = get_project_version()
+    zip_name = f"es0-file-transfer-{version}-intranet-bundle.zip"
+    zip_path = DIST_DIR / zip_name
+    prompt_path = DIST_DIR / f"es0-file-transfer-{version}-install-prompt.md"
+
     print("========================================================")
-    print("  ES0-file-transfer 업무망 패키징 (Release Pipeline)")
+    print(f"  ES0-file-transfer v{version} 업무망 패키징 (Release Pipeline)")
     print("========================================================")
 
     DIST_DIR.mkdir(parents=True, exist_ok=True)
@@ -59,13 +87,11 @@ def main() -> int:
 
     # 3. Ensure offline dependency wheels
     print("\n[3/5] Verifying dependency wheels in dist/wheels...")
-    # Remove old project wheels in wheels dir and copy latest project wheel
     for old_whl in WHEELS_DIR.glob("es0_file_transfer-*.whl"):
         old_whl.unlink()
     for whl in sorted(DIST_DIR.glob("es0_file_transfer-*.whl"), key=lambda p: p.stat().st_mtime):
         shutil.copy2(str(whl), str(WHEELS_DIR / whl.name))
 
-    # Download dependencies if not already present
     existing_dep_wheels = list(WHEELS_DIR.glob("pydantic-*.whl"))
     if not existing_dep_wheels:
         needed_packages = ["pydantic>=2.7.0", "pywinauto>=0.6.8", "pywin32>=306"]
@@ -102,7 +128,6 @@ def main() -> int:
         shutil.rmtree(str(staging_dir))
     staging_dir.mkdir(parents=True, exist_ok=True)
 
-    # Copy root files
     files_to_copy = [
         "OPENCODE_PROMPT.md",
         "config.ini.template",
@@ -119,6 +144,11 @@ def main() -> int:
         src = ROOT_DIR / fn
         if src.exists():
             shutil.copy2(str(src), str(staging_dir / fn))
+
+    # Write versioned prompt file both in dist/ and inside the package
+    prompt_content = build_versioned_prompt_text(version, zip_name)
+    prompt_path.write_text(prompt_content, encoding="utf-8")
+    (staging_dir / "OPENCODE_PROMPT.md").write_text(prompt_content, encoding="utf-8")
 
     # Copy binary and _internal runtime directory (for --onedir builds)
     shutil.copy2(str(exe_file), str(staging_dir / "es0-file-transfer.exe"))
@@ -151,29 +181,34 @@ def main() -> int:
     sums_path.write_text("".join(checksum_lines), encoding="utf-8")
 
     # 5. Create ZIP archive
-    print(f"\n[5/5] Compressing package into {ZIP_PATH}...")
-    if ZIP_PATH.exists():
-        ZIP_PATH.unlink()
+    print(f"\n[5/5] Compressing package into {zip_path}...")
+    if zip_path.exists():
+        zip_path.unlink()
 
-    with zipfile.ZipFile(ZIP_PATH, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for p in sorted(staging_dir.rglob("*")):
             if p.is_file():
                 arcname = f"{PACKAGE_NAME}/{p.relative_to(staging_dir).as_posix()}"
                 zf.write(p, arcname)
 
-    zip_digest = sha256_file(ZIP_PATH)
-    (DIST_DIR / f"{PACKAGE_NAME}.zip.sha256").write_text(
-        f"{zip_digest}  {ZIP_PATH.name}\n", encoding="utf-8"
-    )
+    zip_digest = sha256_file(zip_path)
 
-    # Clean up staging
+    # Clean up intermediate staging/build artifacts in dist/ so dist/ stays clean
     shutil.rmtree(str(DIST_DIR / "staging"), ignore_errors=True)
+    shutil.rmtree(str(DIST_DIR / "es0-file-transfer"), ignore_errors=True)
+    shutil.rmtree(str(WHEELS_DIR), ignore_errors=True)
+    for leftover in [
+        *DIST_DIR.glob("*.whl"),
+        *DIST_DIR.glob("*.tar.gz"),
+        *DIST_DIR.glob("*.sha256"),
+    ]:
+        leftover.unlink(missing_ok=True)
 
     print("\n========================================================")
     print("  패키징 완료 (Packaging Complete)")
     print("========================================================")
-    print(f"  Archive: {ZIP_PATH}")
-    print(f"  Size   : {ZIP_PATH.stat().st_size:,} bytes")
+    print(f"  Archive: {zip_path} ({zip_path.stat().st_size:,} bytes)")
+    print(f"  Prompt : {prompt_path} ({prompt_path.stat().st_size:,} bytes)")
     print(f"  SHA256 : {zip_digest}")
     print("========================================================")
     return 0
