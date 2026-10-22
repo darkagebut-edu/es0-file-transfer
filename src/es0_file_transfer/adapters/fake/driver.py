@@ -52,7 +52,7 @@ class FakeFtcDriver:
         if "send_clipboard" in self._errors:
             raise self._errors["send_clipboard"]
 
-    def list_inbox(self, limit: int = 20) -> list[InboxPost]:
+    def list_inbox(self, limit: int = 20, filter_rule: Any | None = None) -> list[InboxPost]:
         self.calls.append(("list_inbox", limit))
         if "list_inbox" in self._errors:
             raise self._errors["list_inbox"]
@@ -71,6 +71,12 @@ class FakeFtcDriver:
             raise self._errors["list_sent"]
         return self._sent_posts[:limit]
 
+    def get_download_dir(self) -> Path:
+        self.calls.append(("get_download_dir", None))
+        if "get_download_dir" in self._errors:
+            raise self._errors["get_download_dir"]
+        return self._settings.download_dir
+
     def get_settings(self) -> FtcSettings:
         self.calls.append(("get_settings", None))
         if "get_settings" in self._errors:
@@ -87,6 +93,13 @@ class FakeFtcDriver:
         )
         self._settings = FtcSettings(download_dir=new_dir, session_timeout_min=new_timeout)
         return self._settings
+
+    def dismiss_popups(self, duration_sec: float = 0.6) -> list[str]:
+        self.calls.append(("dismiss_popups", duration_sec))
+        return []
+
+    def cleanup(self) -> None:
+        self.calls.append(("cleanup", None))
 
     def dump_ui(self) -> dict[str, Any]:
         self.calls.append(("dump_ui", None))

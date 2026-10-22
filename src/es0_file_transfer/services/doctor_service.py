@@ -154,7 +154,11 @@ class DoctorService:
                 else:
                     p_detail = f"Config file not found: {cfg_f}"
             elif h_name == "antigravity":
-                cfg_f = Path.home() / ".gemini" / "antigravity" / "config.json"
+                cfg_f = Path.home() / ".gemini" / "config" / "config.json"
+                if not cfg_f.exists():
+                    alt_cfg = Path.home() / ".gemini" / "antigravity" / "config.json"
+                    if alt_cfg.exists():
+                        cfg_f = alt_cfg
                 if cfg_f.exists():
                     try:
                         c_data = json.loads(cfg_f.read_text(encoding="utf-8"))

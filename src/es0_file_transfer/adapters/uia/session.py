@@ -69,9 +69,28 @@ def find_ftc_processes(exe_name: str = "FTC_Client_Main.exe") -> list[int]:
     return pids
 
 
-def apply_window_mode(hwnd: int, mode: str) -> None:
+def apply_window_mode(hwnd: int, mode: str, for_active_ui: bool = False) -> None:
     """Apply window mode without stealing focus."""
     if not hwnd or not win32gui.IsWindow(hwnd):
+        return
+
+    if for_active_ui:
+        # Coordinate-based UIA clicks require non-iconic client area during command execution;
+        # cleanup() minimizes the window back to taskbar as soon as the command completes.
+        if win32gui.IsIconic(hwnd):
+            win32gui.ShowWindow(hwnd, win32con.SW_SHOWNOACTIVATE)
+            time.sleep(0.1)
+        if mode == "offscreen":
+            win32gui.ShowWindow(hwnd, win32con.SW_SHOWNOACTIVATE)
+            win32gui.SetWindowPos(
+                hwnd,
+                0,
+                -2500,
+                -2500,
+                0,
+                0,
+                win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE | win32con.SWP_NOZORDER,
+            )
         return
 
     if mode == "minimized":
@@ -123,7 +142,7 @@ def ensure_ftc_session(
                     if is_hung_window(main_w.handle):
                         if config.behavior.kill_hung_instance:
                             subprocess.run(["taskkill", "/F", "/PID", str(target_pid)], check=False)
-                            time.sleep(1)
+                            time.sleep(0.5)
                             target_pid = None
                         else:
                             raise Es0Error("E_LEGACY_HUNG", "FTC client is hung", retryable=True)
@@ -147,7 +166,7 @@ def ensure_ftc_session(
                 creationflags=creationflags,
             )
             target_pid = proc.pid
-            time.sleep(3)
+            time.sleep(0.8)
             app = Application(backend="uia").connect(
                 process=target_pid, timeout=config.behavior.login_timeout_sec
             )
@@ -178,7 +197,7 @@ def ensure_ftc_session(
 
         if main_win or login_win:
             break
-        time.sleep(0.5)
+        time.sleep(0.2)
 
     if not main_win and not login_win:
         raise Es0Error(
@@ -214,7 +233,7 @@ def ensure_ftc_session(
 
             set_devexpress_text(id_ctrl.handle, config.ftc.user_id)
             set_devexpress_text(pw_ctrl.handle, config.ftc.user_pw)
-            time.sleep(0.3)
+            time.sleep(0.15)
 
             post_click_hwnd(login_btn.handle)
         except Exception as e:
@@ -225,12 +244,6 @@ def ensure_ftc_session(
         # Wait for main window or auth error dialog
         login_deadline = time.time() + 30
         while time.time() < login_deadline:
-            popups = handle_modal_popups(target_pid)
-            if any("오류" in p or "실패" in p or "비밀번호" in p for p in popups):
-                raise Es0Error(
-                    "E_AUTH", f"FTC login failed with popup: {popups}", hint="Check password"
-                )
-
             try:
                 for w in app.windows():
                     autoid = getattr(w.element_info, "automation_id", "") or ""
@@ -243,7 +256,13 @@ def ensure_ftc_session(
 
             if main_win:
                 break
-            time.sleep(1.0)
+
+            popups = handle_modal_popups(target_pid)
+            if any("오류" in p or "실패" in p or "비밀번호" in p for p in popups):
+                raise Es0Error(
+                    "E_AUTH", f"FTC login failed with popup: {popups}", hint="Check password"
+                )
+            time.sleep(0.25)
 
         if not main_win:
             raise Es0Error(
@@ -252,11 +271,11 @@ def ensure_ftc_session(
                 hint="Check user credentials",
             )
 
-    # Clear lingering popups and apply window mode
-    handle_modal_popups(target_pid)
+    # Clear lingering popups and prepare window for UIA interaction
     assert main_win is not None
     main_hwnd = main_win.handle
-    apply_window_mode(main_hwnd, config.behavior.window_mode)
+    handle_modal_popups(target_pid, exclude_hwnds={main_hwnd})
+    apply_window_mode(main_hwnd, config.behavior.window_mode, for_active_ui=True)
 
     session_info = SessionInfo(
         is_logged_in=True,

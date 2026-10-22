@@ -28,7 +28,10 @@ def main() -> int:
 
     cmd = [
         *base_cmd,
-        "--onefile",
+        "--noconfirm",
+        "--onedir",
+        "--contents-directory",
+        "_internal",
         "--console",
         "--clean",
         "--name",
@@ -74,12 +77,25 @@ def main() -> int:
         print(f"Build failed with exit code {res.returncode}")
         return res.returncode
 
+    onedir_root = DIST_DIR / "es0-file-transfer"
+    onedir_exe = onedir_root / "es0-file-transfer.exe"
+    onedir_internal = onedir_root / "_internal"
+
     exe_file = DIST_DIR / "es0-file-transfer.exe"
+    dist_internal = DIST_DIR / "_internal"
+
+    if onedir_exe.exists():
+        shutil.copy2(str(onedir_exe), str(exe_file))
+        if onedir_internal.exists():
+            if dist_internal.exists():
+                shutil.rmtree(str(dist_internal), ignore_errors=True)
+            shutil.copytree(str(onedir_internal), str(dist_internal), dirs_exist_ok=True)
+
     if not exe_file.exists():
         print(f"Error: Output executable not found at {exe_file}")
         return 1
 
-    print(f"Build successful: {exe_file} ({exe_file.stat().st_size:,} bytes)")
+    print(f"Build successful: {exe_file} ({exe_file.stat().st_size:,} bytes, onedir)")
 
     # Smoke test the built binary
     print("Testing built binary with --help...")

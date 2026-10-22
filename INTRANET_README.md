@@ -7,7 +7,7 @@
 
 ## 📦 패키지 구성품
 
-- `es0-file-transfer.exe` : Python 무설치 단일 실행 바이너리 (PyInstaller)
+- `es0-file-transfer.exe` 및 `_internal/` : Python 무설치 고속 실행 바이너리 (PyInstaller `--onedir`)
 - `skill/` : 에이전트 스킬 명세서 (`SKILL.md`, `references/cli.md`)
 - `OPENCODE_PROMPT.md` : **opencode에 직접 주입하여 자동 설치를 지시하는 프롬프트**
 - `install.bat` / `install.ps1` : 더블 클릭으로 실행 가능한 원클릭 설치 스크립트
@@ -52,8 +52,10 @@ notepad "$env:LOCALAPPDATA\ES0\es0-file-transfer\config.ini"
   ```powershell
   es0-file-transfer send "C:\문서\보고서.docx" --title "업무보고서 전송"
   ```
-- **파일 수신 (인터넷망에서 온 파일 받기)**:
+- **파일 수신 (인터넷망에서 온 파일 받기 — 기본 다운로드 폴더 유지)**:
   ```powershell
+  es0-file-transfer receive
+  # 특정 폴더로 이동이 필요한 경우에만 --dest 지정:
   es0-file-transfer receive --dest "D:\망간수신"
   ```
 - **클립보드 텍스트 전송**:

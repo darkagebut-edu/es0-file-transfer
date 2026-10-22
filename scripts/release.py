@@ -59,22 +59,41 @@ def main() -> int:
 
     # 3. Ensure offline dependency wheels
     print("\n[3/5] Verifying dependency wheels in dist/wheels...")
-    # Copy project wheel to wheels dir
-    for whl in DIST_DIR.glob("es0_file_transfer-*.whl"):
+    # Remove old project wheels in wheels dir and copy latest project wheel
+    for old_whl in WHEELS_DIR.glob("es0_file_transfer-*.whl"):
+        old_whl.unlink()
+    for whl in sorted(DIST_DIR.glob("es0_file_transfer-*.whl"), key=lambda p: p.stat().st_mtime):
         shutil.copy2(str(whl), str(WHEELS_DIR / whl.name))
 
-    # Download dependencies if needed
-    needed_packages = ["pydantic>=2.7.0", "pywinauto>=0.6.8", "pywin32>=306"]
-    cmd_download = [
-        sys.executable,
-        "-m",
-        "pip",
-        "download",
-        "-d",
-        str(WHEELS_DIR),
-        *needed_packages,
-    ]
-    subprocess.run(cmd_download, cwd=str(ROOT_DIR), check=True)
+    # Download dependencies if not already present
+    existing_dep_wheels = list(WHEELS_DIR.glob("pydantic-*.whl"))
+    if not existing_dep_wheels:
+        needed_packages = ["pydantic>=2.7.0", "pywinauto>=0.6.8", "pywin32>=306"]
+        if shutil.which("uv"):
+            cmd_download = [
+                "uv",
+                "run",
+                "--with",
+                "pip",
+                "python",
+                "-m",
+                "pip",
+                "download",
+                "-d",
+                str(WHEELS_DIR),
+                *needed_packages,
+            ]
+        else:
+            cmd_download = [
+                sys.executable,
+                "-m",
+                "pip",
+                "download",
+                "-d",
+                str(WHEELS_DIR),
+                *needed_packages,
+            ]
+        subprocess.run(cmd_download, cwd=str(ROOT_DIR), check=True)
 
     # 4. Prepare staging tree
     print("\n[4/5] Staging files for intranet packaging...")
@@ -101,8 +120,13 @@ def main() -> int:
         if src.exists():
             shutil.copy2(str(src), str(staging_dir / fn))
 
-    # Copy binary
+    # Copy binary and _internal runtime directory (for --onedir builds)
     shutil.copy2(str(exe_file), str(staging_dir / "es0-file-transfer.exe"))
+    internal_dir = DIST_DIR / "_internal"
+    if not internal_dir.exists():
+        internal_dir = DIST_DIR / "es0-file-transfer" / "_internal"
+    if internal_dir.exists():
+        shutil.copytree(str(internal_dir), str(staging_dir / "_internal"), dirs_exist_ok=True)
 
     # Copy directories
     shutil.copytree(str(ROOT_DIR / "skill"), str(staging_dir / "skill"), dirs_exist_ok=True)

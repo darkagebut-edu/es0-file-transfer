@@ -60,48 +60,60 @@ class SendService:
 
         # Real execution
         self.driver.ensure_session()
-        self.driver.send_to_me(files_to_send, tx_id, description)
+        try:
+            self.driver.send_to_me(files_to_send, tx_id, description)
 
-        ver_res = VerificationResult(performed=False, status="skipped")
-        if verify:
-            matched = None
-            verify_deadline = time.time() + 35.0
-            ts_part = tx_id.split(" - ")[-1]
-            while time.time() < verify_deadline:
-                time.sleep(1.5)
-                sent_list = self.driver.list_sent(limit=10)
-                for s in sent_list:
-                    if ts_part in s.title or tx_id in s.title or title_prefix in s.title:
-                        matched = s
+            ver_res = VerificationResult(performed=False, status="skipped")
+            if verify:
+                matched = None
+                verify_deadline = time.time() + 35.0
+                ts_part = tx_id.split(" - ")[-1]
+                first_check = True
+                while time.time() < verify_deadline:
+                    time.sleep(0.3 if first_check else 0.8)
+                    first_check = False
+                    sent_list = self.driver.list_sent(limit=10)
+                    for s in sent_list:
+                        if ts_part in s.title or tx_id in s.title or title_prefix in s.title:
+                            matched = s
+                            break
+                    if matched:
                         break
+
                 if matched:
-                    break
-
-            if matched:
-                if matched.status == "rejected":
-                    raise Es0Error(
-                        "E_VERIFY_REJECTED",
-                        f"Sent transfer was rejected with approval state '{matched.approval_state}'",
-                        details={"approval_state": matched.approval_state, "title": matched.title},
+                    if matched.status == "rejected":
+                        raise Es0Error(
+                            "E_VERIFY_REJECTED",
+                            f"Sent transfer was rejected with approval state '{matched.approval_state}'",
+                            details={
+                                "approval_state": matched.approval_state,
+                                "title": matched.title,
+                            },
+                        )
+                    ver_res = VerificationResult(
+                        performed=True,
+                        status=matched.status,
+                        approval_state=matched.approval_state,
+                        matched_title=matched.title,
                     )
-                ver_res = VerificationResult(
-                    performed=True,
-                    status=matched.status,
-                    approval_state=matched.approval_state,
-                    matched_title=matched.title,
-                )
-            else:
-                ver_res = VerificationResult(
-                    performed=True,
-                    status="not_found",
-                    approval_state=None,
-                    matched_title=None,
-                )
+                else:
+                    ver_res = VerificationResult(
+                        performed=True,
+                        status="not_found",
+                        approval_state=None,
+                        matched_title=None,
+                    )
 
-        return SendData(
-            tx_id=tx_id,
-            description=description,
-            files=file_metas,
-            count=len(file_metas),
-            verification=ver_res,
-        )
+            return SendData(
+                tx_id=tx_id,
+                description=description,
+                files=file_metas,
+                count=len(file_metas),
+                verification=ver_res,
+            )
+        finally:
+            if hasattr(self.driver, "cleanup"):
+                try:
+                    self.driver.cleanup()
+                except Exception:
+                    pass

@@ -247,11 +247,18 @@ def main(argv: list[str] | None = None, driver: FtcDriver | None = None) -> int:
             raise Es0Error("E_INPUT", f"Unknown command: '{command}'")
 
     try:
-        if requires_lock:
-            with SingleInstanceLock():
+        try:
+            if requires_lock:
+                with SingleInstanceLock():
+                    result_data = run_command()
+            else:
                 result_data = run_command()
-        else:
-            result_data = run_command()
+        finally:
+            if requires_lock and hasattr(active_driver, "cleanup"):
+                try:
+                    active_driver.cleanup()
+                except Exception:
+                    pass
 
         duration_ms = int((time.time() - start_time) * 1000)
         meta = EnvelopeMeta(

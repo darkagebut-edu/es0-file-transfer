@@ -70,7 +70,14 @@ class ClipboardService:
             set_clipboard_text(content)
 
         self.driver.ensure_session()
-        self.driver.send_clipboard()
+        try:
+            self.driver.send_clipboard()
+        finally:
+            if hasattr(self.driver, "cleanup"):
+                try:
+                    self.driver.cleanup()
+                except Exception:
+                    pass
 
         return ClipboardData(
             source=source_name,

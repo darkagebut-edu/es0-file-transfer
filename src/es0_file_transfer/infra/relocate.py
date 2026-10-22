@@ -65,7 +65,7 @@ def wait_new_file(
                 pass
         if new_file:
             break
-        time.sleep(0.5)
+        time.sleep(0.15)
 
     if not new_file:
         raise Es0Error(
@@ -76,7 +76,7 @@ def wait_new_file(
 
     # Wait for file size stabilization
     last_size = -1
-    for _ in range(10):
+    for _ in range(15):
         try:
             cur_size = new_file.stat().st_size
             if cur_size == last_size and cur_size > 0:
@@ -84,7 +84,7 @@ def wait_new_file(
             last_size = cur_size
         except OSError:
             pass
-        time.sleep(0.3)
+        time.sleep(0.1)
 
     return new_file
 

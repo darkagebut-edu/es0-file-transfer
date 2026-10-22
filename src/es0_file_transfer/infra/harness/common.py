@@ -113,21 +113,25 @@ def install_antigravity(exe_path: Path, dry_run: bool = False) -> InstallTargetR
                 f"Failed to parse Antigravity config {config_file}: {e}",
                 hint="Manually check JSON syntax in config.json",
             ) from e
+    else:
+        data = {}
 
-        user_settings = data.setdefault("userSettings", {})
-        global_grants = user_settings.setdefault("globalPermissionGrants", {})
-        allow_list = global_grants.setdefault("allow", [])
+    user_settings = data.setdefault("userSettings", {})
+    global_grants = user_settings.setdefault("globalPermissionGrants", {})
+    allow_list = global_grants.setdefault("allow", [])
 
-        for perm in needed_permissions:
-            if perm not in allow_list:
-                permissions_added.append(perm)
-                allow_list.append(perm)
+    for perm in needed_permissions:
+        if perm not in allow_list:
+            permissions_added.append(perm)
+            allow_list.append(perm)
 
-        if permissions_added and not dry_run:
+    if permissions_added and not dry_run:
+        if config_file.exists():
             backup = backup_file(config_file)
             backup_path_str = str(backup)
-            with open(config_file, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+        config_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(config_file, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
 
     if not dry_run:
         actual_copied = copy_skill_files(skill_dir)
@@ -177,20 +181,24 @@ def install_claude(exe_path: Path, dry_run: bool = False) -> InstallTargetResult
                 "E_CONFIG",
                 f"Failed to parse Claude settings {config_file}: {e}",
             ) from e
+    else:
+        data = {}
 
-        perms = data.setdefault("permissions", {})
-        allow_list = perms.setdefault("allow", [])
+    perms = data.setdefault("permissions", {})
+    allow_list = perms.setdefault("allow", [])
 
-        for perm in needed_perms:
-            if perm not in allow_list:
-                permissions_added.append(perm)
-                allow_list.append(perm)
+    for perm in needed_perms:
+        if perm not in allow_list:
+            permissions_added.append(perm)
+            allow_list.append(perm)
 
-        if permissions_added and not dry_run:
+    if permissions_added and not dry_run:
+        if config_file.exists():
             backup = backup_file(config_file)
             backup_path_str = str(backup)
-            with open(config_file, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+        config_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(config_file, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
 
     if not dry_run:
         actual_copied = copy_skill_files(skill_dir)

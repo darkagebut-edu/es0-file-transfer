@@ -47,6 +47,7 @@ class ReceiveConfig(BaseModel):
 
     max_items: int = 20
     on_conflict: str = "suffix"
+    download_dir: Path | None = None
 
 
 class ClipboardConfig(BaseModel):
@@ -213,10 +214,10 @@ def load_config(
     # Build Receive config
     recv_data: dict[str, Any] = {}
     recv_sec = parser["receive"] if parser.has_section("receive") else {}
-    for k in ["max_items", "on_conflict"]:
+    for k in ["max_items", "on_conflict", "download_dir"]:
         if k in recv_sec:
             val = recv_sec.get(k)
-            if val is not None:
+            if val is not None and val.strip():
                 if k == "max_items":
                     try:
                         recv_data[k] = int(val)
@@ -224,8 +225,19 @@ def load_config(
                         raise Es0Error(
                             "E_CONFIG", f"Invalid integer for receive.max_items: {val}"
                         ) from None
+                elif k == "download_dir":
+                    recv_data[k] = Path(val.strip()).expanduser().resolve()
                 else:
-                    recv_data[k] = val
+                    recv_data[k] = val.strip()
+
+    if "download_dir" not in recv_data and "download_dir" in ftc_sec:
+        dl_val = ftc_sec.get("download_dir")
+        if dl_val and dl_val.strip():
+            recv_data["download_dir"] = Path(dl_val.strip()).expanduser().resolve()
+
+    env_recv_dl = os.environ.get("ES0_FT_RECEIVE_DOWNLOAD_DIR")
+    if env_recv_dl and env_recv_dl.strip():
+        recv_data["download_dir"] = Path(env_recv_dl.strip()).expanduser().resolve()
 
     # Build Clipboard config
     clip_data: dict[str, Any] = {}

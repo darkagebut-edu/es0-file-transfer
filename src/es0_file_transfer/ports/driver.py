@@ -67,7 +67,7 @@ class FtcDriver(Protocol):
         """Trigger FTC send clipboard to destination network."""
         ...
 
-    def list_inbox(self, limit: int = 20) -> list[InboxPost]:
+    def list_inbox(self, limit: int = 20, filter_rule: Any | None = None) -> list[InboxPost]:
         """List inbox posts with attachments and download counts."""
         ...
 
@@ -79,12 +79,24 @@ class FtcDriver(Protocol):
         """List sent posts from sent mailbox."""
         ...
 
+    def get_download_dir(self) -> Path:
+        """Return FTC download directory without opening UI settings popup."""
+        ...
+
     def get_settings(self) -> FtcSettings:
         """Get FTC settings (download dir, session timeout)."""
         ...
 
     def set_settings(self, download_dir: Path | None, session_timeout: int | None) -> FtcSettings:
         """Set FTC settings and return updated settings."""
+        ...
+
+    def dismiss_popups(self, duration_sec: float = 0.6) -> list[str]:
+        """Dismiss any modal or completion popups."""
+        ...
+
+    def cleanup(self) -> None:
+        """Clean up FTC popups and minimize main window after operation."""
         ...
 
     def dump_ui(self) -> dict[str, Any]:

@@ -340,3 +340,62 @@ def test_input_error_exit_code(capsys):
     err_json = json.loads(captured.err)
     assert err_json["ok"] is False
     assert err_json["error"]["code"] == "E_INPUT"
+
+
+def test_receive_multi_attachments_downloads_all_three_and_skips_get_settings(
+    tmp_path, capsys, monkeypatch
+):
+    download_dir = tmp_path / "downloads"
+    download_dir.mkdir(parents=True, exist_ok=True)
+    driver = FakeFtcDriver(
+        inbox_posts=[
+            InboxPost(
+                post_id="p_multi",
+                title="다중 첨부 테스트 - 2026-10-22 10:00:00",
+                sent_at="2026-10-22 10:00:00",
+                attachments=[
+                    Attachment(
+                        name="first.pdf", size_text="10KB", download_count=0, download_limit=3
+                    ),
+                    Attachment(
+                        name="second.xlsx", size_text="20KB", download_count=0, download_limit=3
+                    ),
+                    Attachment(
+                        name="third.zip", size_text="30KB", download_count=0, download_limit=3
+                    ),
+                ],
+            )
+        ],
+        settings=FtcSettings(download_dir=download_dir, session_timeout_min=999),
+    )
+
+    orig_download = driver.download
+
+    def mock_download(post, attachment):
+        orig_download(post, attachment)
+        f = download_dir / attachment.name
+        f.write_text(f"content of {attachment.name}", encoding="utf-8")
+
+    monkeypatch.setattr(driver, "download", mock_download)
+
+    ret = main(["receive"], driver=driver)
+    assert ret == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    out_json = json.loads(captured.out)
+    assert out_json["ok"] is True
+    assert out_json["data"]["summary"]["candidates"] == 3
+    assert out_json["data"]["summary"]["downloaded"] == 3
+    assert out_json["data"]["summary"]["failed"] == 0
+
+    downloaded_names = [item["file_name"] for item in out_json["data"]["items"]]
+    assert downloaded_names == ["first.pdf", "second.xlsx", "third.zip"]
+    for name in downloaded_names:
+        assert (download_dir / name).exists()
+
+    call_names = [c[0] for c in driver.calls]
+    assert "get_settings" not in call_names
+    assert "get_download_dir" in call_names
+    assert call_names.count("download") == 3
+    assert "dismiss_popups" in call_names
+    assert "cleanup" in call_names
