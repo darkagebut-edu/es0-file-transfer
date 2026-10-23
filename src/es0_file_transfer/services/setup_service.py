@@ -135,6 +135,10 @@ class SetupService:
         dry_run: bool = False,
     ) -> SetupInstallData:
         exe_path = Path(sys.executable).resolve()
+        if exe_path.name.lower().startswith("python"):
+            candidate_cli = exe_path.parent / "es0-file-transfer.exe"
+            if candidate_cli.exists():
+                exe_path = candidate_cli
         targets_to_run = ["antigravity", "claude", "opencode"] if target == "all" else [target]
 
         results: list[InstallTargetResult] = []
