@@ -155,8 +155,24 @@ class ReceiveService:
                 before_snap = snapshot_dir(download_dir)
                 try:
                     self.driver.download(matched_post, matched_att)
+
+                    def _poll_handler(
+                        poll_idx: int,
+                        elapsed: float,
+                        _post: Any = matched_post,
+                        _att: Any = matched_att,
+                    ) -> None:
+                        if poll_idx % 4 == 0 and hasattr(self.driver, "dismiss_popups"):
+                            self.driver.dismiss_popups(duration_sec=0.15)
+                        if poll_idx in (20, 45):
+                            self.driver.download(_post, _att)
+
                     new_file = wait_new_file(
-                        download_dir, item.file_name, before_snap, timeout_sec=60
+                        download_dir,
+                        item.file_name,
+                        before_snap,
+                        timeout_sec=60,
+                        on_poll=_poll_handler,
                     )
                     # Dismiss any completion popup that appeared when file finished writing to disk
                     if hasattr(self.driver, "dismiss_popups"):

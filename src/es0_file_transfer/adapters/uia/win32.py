@@ -107,15 +107,33 @@ _FORM_AND_MAIN_TITLE_KEYWORDS = (
     "로그인",
 )
 
+_DEFAULT_WINDOW_CLASSES = ("FrmFtcClientMain", "FrmLogin", "FrmModify", "FrmPackFilePop")
+
+
+def _get_window_classes(profile: Any | None) -> tuple[str, ...]:
+    """Get non-generic form window class names from profile or use defaults."""
+    if profile:
+        raw_classes = (
+            getattr(profile, "main_window_class", "FrmFtcClientMain"),
+            getattr(profile, "login_window_class", "FrmLogin"),
+            getattr(profile, "modify_popup_class", "FrmModify"),
+            getattr(profile, "send_popup_class", "FrmPackFilePop"),
+        )
+        specific = tuple(c for c in raw_classes if c and not c.startswith("WindowsForms10."))
+        if specific:
+            return specific
+    return _DEFAULT_WINDOW_CLASSES
+
 
 def _is_main_or_form_window(
-    hwnd: int, cls_name: str, win_title: str, children_count: int | None = None
+    hwnd: int,
+    cls_name: str,
+    win_title: str,
+    children_count: int | None = None,
+    profile: Any | None = None,
 ) -> bool:
     """Return True if hwnd is the FTC main window, login/send/modify form, or file dialog."""
-    if any(
-        skip_cls in cls_name
-        for skip_cls in ("FrmFtcClientMain", "FrmLogin", "FrmModify", "FrmPackFilePop")
-    ):
+    if any(skip_cls in cls_name for skip_cls in _get_window_classes(profile)):
         return True
     if any(skip_t in win_title for skip_t in _FORM_AND_MAIN_TITLE_KEYWORDS):
         return True
@@ -147,6 +165,7 @@ def handle_modal_popups(
     pid: int,
     allowed_buttons: list[str] | None = None,
     exclude_hwnds: set[int] | None = None,
+    profile: Any | None = None,
 ) -> list[str]:
     """Find and handle any modal/alert/completion dialogs belonging to FTC process."""
     if allowed_buttons is None:
@@ -194,7 +213,7 @@ def handle_modal_popups(
         cls_name = win32gui.GetClassName(hwnd) or ""
         win_title = (win32gui.GetWindowText(hwnd) or "").strip()
 
-        if _is_main_or_form_window(hwnd, cls_name, win_title):
+        if _is_main_or_form_window(hwnd, cls_name, win_title, profile=profile):
             return True
 
         is_dialog_cls = cls_name == "#32770" or "Dialog" in cls_name
@@ -223,7 +242,9 @@ def handle_modal_popups(
                 pass
 
             # Never treat a complex form or main window (> 15 child controls) as an alert popup
-            if _is_main_or_form_window(hwnd, cls_name, win_title, children_count=len(children)):
+            if _is_main_or_form_window(
+                hwnd, cls_name, win_title, children_count=len(children), profile=profile
+            ):
                 return True
 
             msg_parts = [win_title] if win_title else []
@@ -383,7 +404,9 @@ def handle_modal_popups(
     return handled_messages
 
 
-def has_visible_popup_windows(pid: int, exclude_hwnds: set[int] | None = None) -> bool:
+def has_visible_popup_windows(
+    pid: int, exclude_hwnds: set[int] | None = None, profile: Any | None = None
+) -> bool:
     """Return True if any non-main alert or progress popup window is currently visible for pid."""
     excluded = exclude_hwnds or set()
     found = False
@@ -404,7 +427,7 @@ def has_visible_popup_windows(pid: int, exclude_hwnds: set[int] | None = None) -
             return True
         cls_name = win32gui.GetClassName(hwnd) or ""
         win_title = (win32gui.GetWindowText(hwnd) or "").strip()
-        if _is_main_or_form_window(hwnd, cls_name, win_title):
+        if _is_main_or_form_window(hwnd, cls_name, win_title, profile=profile):
             return True
         found = True
         return False
@@ -416,7 +439,12 @@ def has_visible_popup_windows(pid: int, exclude_hwnds: set[int] | None = None) -
     return found
 
 
-def cleanup_ftc_windows(pid: int, main_hwnd: int = 0, window_mode: str = "minimized") -> None:
+def cleanup_ftc_windows(
+    pid: int,
+    main_hwnd: int = 0,
+    window_mode: str = "minimized",
+    profile: Any | None = None,
+) -> None:
     """Close all remaining alert/popup windows for FTC PID and minimize the main window."""
     exclude = {main_hwnd} if main_hwnd else set()
     empty_streak = 0
@@ -425,8 +453,11 @@ def cleanup_ftc_windows(pid: int, main_hwnd: int = 0, window_mode: str = "minimi
             pid,
             allowed_buttons=["확인", "예", "OK", "닫기", "Yes", "Close"],
             exclude_hwnds=exclude,
+            profile=profile,
         )
-        if not popups and not has_visible_popup_windows(pid, exclude_hwnds=exclude):
+        if not popups and not has_visible_popup_windows(
+            pid, exclude_hwnds=exclude, profile=profile
+        ):
             empty_streak += 1
             if empty_streak >= 2:
                 break
@@ -454,7 +485,7 @@ def cleanup_ftc_windows(pid: int, main_hwnd: int = 0, window_mode: str = "minimi
             if not detected_main_hwnd:
                 detected_main_hwnd = hwnd
             return True
-        if _is_main_or_form_window(hwnd, cls_name, title):
+        if _is_main_or_form_window(hwnd, cls_name, title, profile=profile):
             return True
         try:
             win32gui.PostMessage(hwnd, win32con.WM_CLOSE, 0, 0)

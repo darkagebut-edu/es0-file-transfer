@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-10-23
+
+### Added
+- **인터넷망(`internet`)·업무망(`intranet`) 통합 UI 프로필 스키마 확장**: `UiProfile`(`base.py`, `internet.py`, `intranet.py`)에 리본·내비게이션·메인 그리드·상세 패널(`UcPackFileInfo`)·송신 팝업(`FrmPackFilePop`)·로그인(`FrmLogin`)·환경설정(`FrmModify`) 컨트롤 `AutomationId` 및 탭 명칭을 통합 정의하고, `driver.py` 및 `session.py`의 모든 하드코딩 식별자를 `self.profile.*` 참조로 일원화.
+- **UI 진단 덤프(`doctor --dump-ui`) 확장**: 최상위 자식뿐만 아니라 `descendants` 컨트롤 트리 및 프로세스 내 전체 열린 윈도우 목록을 함께 덤프하여 망간 UI 분석 편의성 향상.
+- **업무망 UI 실측 비교 문서 추가**: `docs/legacy/ui-diff-intranet.md`에 인터넷망·업무망 UI 식별자 및 구조 비교 결과 기록.
+
+### Fixed
+- **업무망 파일 열기 대화상자(`#32770`) 중첩 Edit 컨트롤 탐색 개선**: 업무망 Windows `IFileDialog`의 `ComboBoxEx32 > ComboBox > Edit(cid=1148)` 3단계 중첩 구조를 위한 재귀 탐색(`find_deep_edit`) 및 대화상자 열기/닫기 대기 시간(15초/3.0초) 적용.
+- **범용 WinForms 클래스명으로 인한 모달/완료 팝업 닫기 누락 방지**: `win32._get_window_classes()`에서 범용 `WindowsForms10.*` 클래스명을 스킵 대상에서 제외하여, 완료/알림 팝업이 메인 폼으로 오인되어 닫히지 않는 현상 차단.
+- **수신(`receive`) 시 게시물 행 재선택 정확도 및 다운로드 폴링 복원력 강화**: 제목에 날짜 문자열이 포함된 게시물 다운로드 시 다른 행의 날짜 셀과 오매칭되던 버그를 수정(`_post_row_index` 캐시 및 정확한 제목 매칭 적용)하고, 다운로드 대기 중 팝업 자동 닫기 및 재시도 콜백(`on_poll`) 추가.
+- **망간SW 프로세스 기동 시 파이프 블로킹 및 트레이 좀비 프로세스 정리**: `FTC_Client_Main.exe` 실행 시 표준 입출력 핸들(`DEVNULL`, `close_fds=True`)을 분리하여 호출 셸 블로킹을 방지하고, 창이 없는 트레이 잔류 프로세스 감지 시 자동 재기동하도록 개선.
+
 ## [0.2.0] - 2026-10-22
 
 ### Changed

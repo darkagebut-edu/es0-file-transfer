@@ -23,9 +23,22 @@ from es0_file_transfer.infra.config import AppConfig
 from es0_file_transfer.ports.driver import SessionInfo
 
 
-def find_ftc_processes(exe_name: str = "FTC_Client_Main.exe") -> list[int]:
+def find_ftc_processes(
+    exe_name: str = "FTC_Client_Main.exe", profile: UiProfile | None = None
+) -> list[int]:
     """Find running FTC process PIDs."""
     pids: list[int] = []
+
+    login_cls = (
+        profile.login_window_class
+        if profile and not profile.login_window_class.startswith("WindowsForms10.")
+        else "FrmLogin"
+    )
+    main_cls = (
+        profile.main_window_class
+        if profile and not profile.main_window_class.startswith("WindowsForms10.")
+        else "FrmFtcClientMain"
+    )
 
     def enum_callback(hwnd: int, _: Any) -> bool:
         if win32gui.IsWindow(hwnd):
@@ -33,9 +46,10 @@ def find_ftc_processes(exe_name: str = "FTC_Client_Main.exe") -> list[int]:
             title = win32gui.GetWindowText(hwnd) or ""
             cls_name = win32gui.GetClassName(hwnd) or ""
             if (
-                "FrmLogin" in cls_name
-                or "FrmFtcClientMain" in cls_name
+                login_cls in cls_name
+                or main_cls in cls_name
                 or "자료전송" in title
+                or "자료교환" in title
                 or "로그인" in title
             ):
                 if pid not in pids:
@@ -125,36 +139,60 @@ def ensure_ftc_session(
             hint="Check ftc.program_path in config.ini or specify --config",
         )
 
-    pids = find_ftc_processes(program_path.name)
+    pids = find_ftc_processes(program_path.name, profile)
     app: Application | None = None
     target_pid: int | None = None
 
     if pids:
         target_pid = pids[0]
-        # Check if hung
+        # Check if hung or tray-only (windowless)
         try:
             test_app = Application(backend="uia").connect(process=target_pid, timeout=5)
-            # Find any top level window for this process
-            main_w = None
+            has_usable_win = False
+            is_hung = False
             try:
-                main_w = test_app.window(auto_id=profile.main_auto_id)
-                if main_w.exists():
-                    if is_hung_window(main_w.handle):
-                        if config.behavior.kill_hung_instance:
-                            subprocess.run(["taskkill", "/F", "/PID", str(target_pid)], check=False)
-                            time.sleep(0.5)
-                            target_pid = None
-                        else:
-                            raise Es0Error("E_LEGACY_HUNG", "FTC client is hung", retryable=True)
+                for w in test_app.windows():
+                    autoid = getattr(w.element_info, "automation_id", "") or ""
+                    txt = w.window_text() or ""
+                    if (
+                        autoid in (profile.main_auto_id, profile.login_auto_id)
+                        or "자료교환" in txt
+                        or "자료전송" in txt
+                        or "로그인" in txt
+                    ):
+                        has_usable_win = True
+                        if is_hung_window(w.handle):
+                            is_hung = True
+                        break
             except Exception:
                 pass
+
+            if is_hung or not has_usable_win:
+                if config.behavior.kill_hung_instance:
+                    subprocess.run(
+                        ["taskkill", "/F", "/PID", str(target_pid)],
+                        check=False,
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        creationflags=subprocess.CREATE_NO_WINDOW,
+                    )
+                    time.sleep(0.5)
+                    target_pid = None
+                elif is_hung:
+                    raise Es0Error("E_LEGACY_HUNG", "FTC client is hung", retryable=True)
+                else:
+                    target_pid = None
+
             if target_pid:
                 app = test_app
+        except Es0Error:
+            raise
         except Exception:
             target_pid = None
 
     if not target_pid:
-        # Launch FTC
+        # Launch FTC with standard handles detached so child never blocks caller pipes
         work_dir = str(program_path.parent)
         try:
             creationflags = getattr(subprocess, "DETACHED_PROCESS", 0x00000008) | getattr(
@@ -163,6 +201,10 @@ def ensure_ftc_session(
             proc = subprocess.Popen(
                 [str(program_path)],
                 cwd=work_dir,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
                 creationflags=creationflags,
             )
             target_pid = proc.pid
@@ -221,11 +263,11 @@ def ensure_ftc_session(
             login_btn = None
             for c in login_win.descendants():
                 info = c.element_info
-                if info.automation_id == "idTextEdit":
+                if info.automation_id == profile.login_id_input_auto_id:
                     id_ctrl = c
-                elif info.automation_id == "passTextEdit":
+                elif info.automation_id == profile.login_pw_input_auto_id:
                     pw_ctrl = c
-                elif info.automation_id == "loginLabelControl":
+                elif info.automation_id == profile.login_button_auto_id:
                     login_btn = c
 
             if not id_ctrl or not pw_ctrl or not login_btn:
@@ -257,7 +299,7 @@ def ensure_ftc_session(
             if main_win:
                 break
 
-            popups = handle_modal_popups(target_pid)
+            popups = handle_modal_popups(target_pid, profile=profile)
             if any("오류" in p or "실패" in p or "비밀번호" in p for p in popups):
                 raise Es0Error(
                     "E_AUTH", f"FTC login failed with popup: {popups}", hint="Check password"
@@ -274,7 +316,7 @@ def ensure_ftc_session(
     # Clear lingering popups and prepare window for UIA interaction
     assert main_win is not None
     main_hwnd = main_win.handle
-    handle_modal_popups(target_pid, exclude_hwnds={main_hwnd})
+    handle_modal_popups(target_pid, exclude_hwnds={main_hwnd}, profile=profile)
     apply_window_mode(main_hwnd, config.behavior.window_mode, for_active_ui=True)
 
     session_info = SessionInfo(

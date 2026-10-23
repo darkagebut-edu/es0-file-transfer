@@ -6,7 +6,7 @@ import hashlib
 import shutil
 import time
 from pathlib import Path
-from typing import Set
+from typing import Any, Set
 
 from es0_file_transfer.core.errors import Es0Error
 from es0_file_transfer.core.naming import resolve_conflict_path
@@ -34,6 +34,7 @@ def wait_new_file(
     expected_name: str,
     before_snapshot: Set[Path],
     timeout_sec: int = 30,
+    on_poll: Any | None = None,
 ) -> Path:
     """
     Poll download_dir for a new file matching expected_name or expected_name with suffix.
@@ -45,6 +46,7 @@ def wait_new_file(
     target_ext = Path(expected_name).suffix
 
     new_file: Path | None = None
+    poll_idx = 0
 
     while time.time() < deadline:
         current_files = snapshot_dir(download_dir)
@@ -65,6 +67,12 @@ def wait_new_file(
                 pass
         if new_file:
             break
+        poll_idx += 1
+        if on_poll is not None:
+            try:
+                on_poll(poll_idx, time.time() - start_time)
+            except Exception:
+                pass
         time.sleep(0.15)
 
     if not new_file:

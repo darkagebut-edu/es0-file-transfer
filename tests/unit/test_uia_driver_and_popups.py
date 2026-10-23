@@ -529,3 +529,131 @@ def test_handle_modal_popups_skips_winforms_label_containing_ye_or_hwakin(
     win32.handle_modal_popups(1234, exclude_hwnds={1000})
     assert 7002 not in clicked_hwnds
     assert 7003 in clicked_hwnds
+
+
+def test_profiles_internet_and_intranet_schema_and_regex() -> None:
+    import dataclasses
+    import re
+
+    from es0_file_transfer.adapters.uia.profiles import get_profile
+
+    inet = get_profile("internet")
+    intra = get_profile("intranet")
+
+    assert inet.name == "internet"
+    assert intra.name == "intranet"
+    assert inet.desc_required is False
+    assert intra.desc_required is True
+
+    assert re.search(inet.login_title_re, "인터넷망 로그인")
+    assert re.search(inet.main_title_re, "이상영 님의 인터넷망 자료전송")
+    assert re.search(intra.login_title_re, "업무망 로그인")
+    assert re.search(intra.login_title_re, "망간 자료전송 로그인")
+    assert re.search(intra.main_title_re, "이상영 님의 업무망 자료전송")
+
+    assert intra.inbox_grid_auto_id == "packListGridControl"
+    assert intra.attachment_grid_auto_id == "gridAttachFileList"
+    assert intra.detail_panel_auto_id == "UcPackFileInfo"
+    assert intra.attachment_count_label_auto_id == "labelAttatchFile"
+    assert intra.settings_save_btn_auto_id == "save"
+    assert intra.settings_cancel_btn_auto_id == "cancel"
+
+    # Even if a custom profile sets generic WindowsForms10.* class names,
+    # win32._get_window_classes must ignore generic WinForms classes so popups aren't skipped
+    custom_intra = dataclasses.replace(
+        intra,
+        main_window_class="WindowsForms10.Window.8.app.0.bf7771_r8_ad1",
+        login_window_class="WindowsForms10.Window.8.app.0.bf7771_r8_ad1",
+        send_popup_class="WindowsForms10.Window.8.app.0.bf7771_r8_ad1",
+        modify_popup_class="WindowsForms10.Window.8.app.0.bf7771_r8_ad1",
+    )
+    skip_classes = win32._get_window_classes(custom_intra)
+    assert all(not c.startswith("WindowsForms10.") for c in skip_classes)
+
+
+def test_extract_post_row_summary_supports_both_internet_and_intranet_columns() -> None:
+    cfg = AppConfig()
+    driver = UiaFtcDriver(cfg)
+
+    intranet_row = FakeElement(
+        "Row 1",
+        "Custom",
+        children=[
+            FakeElement("선택 row 0", "DataItem", "Unchecked"),
+            FakeElement("제목 row 0", "DataItem", "[반출] 답변지 - 2026-10-23 17:39:56"),
+            FakeElement("보낸사람 row 0", "DataItem", "이상영"),
+            FakeElement("수신일자 row 0", "DataItem", "2026-10-23 17:40:20"),
+            FakeElement("첨부 row 0", "DataItem", "2"),
+        ],
+    )
+    title, sender, sent_at, file_count = driver._extract_post_row_summary(intranet_row)
+    assert title == "[반출] 답변지 - 2026-10-23 17:39:56"
+    assert sender == "이상영"
+    assert sent_at == "2026-10-23 17:40:20"
+    assert file_count == 2
+
+
+def test_download_reselects_correct_row_when_post_title_contains_date(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cfg = AppConfig()
+    driver = UiaFtcDriver(cfg)
+
+    row0_post = FakeElement(
+        "Row 1",
+        "Custom",
+        top=300,
+        children=[
+            FakeElement("제목 row 0", "DataItem", "[반출] 답변지 - 2026-10-23 17:39:56"),
+            FakeElement("보낸 날짜 row 0", "DataItem", "2026-10-23"),
+        ],
+    )
+    row1_other = FakeElement(
+        "Row 2",
+        "Custom",
+        top=325,
+        children=[
+            FakeElement("제목 row 1", "DataItem", "다른 게시글"),
+            FakeElement("보낸 날짜 row 1", "DataItem", "2026-10-23"),
+        ],
+    )
+    row0_att_cells = _make_attachment_cells(0, "ANSWERS.md", "10KB", "0 / 3", top=951)
+    detail_grid = FakeElement(
+        "gridAttachFileList",
+        "Table",
+        top=920,
+        height=90,
+        children=row0_att_cells,
+        auto_id="gridAttachFileList",
+    )
+    inbox_grid = FakeElement(
+        "packListGridControl",
+        "Table",
+        children=[row0_post, row1_other],
+        auto_id="packListGridControl",
+    )
+    main_win = FakeElement("Main", "Window", children=[inbox_grid, detail_grid])
+
+    # Simulate another post being selected at the end of list_inbox
+    driver._selected_post_id = "other_post_id"
+    monkeypatch.setattr(driver, "_get_app", lambda: object())
+    monkeypatch.setattr(driver, "_get_main_window", lambda: main_win)
+    monkeypatch.setattr(driver, "dismiss_popups", lambda duration_sec=0.6: [])
+    monkeypatch.setattr(
+        uia_driver_mod,
+        "click_uia_screentoclient",
+        lambda hwnd, ctrl: setattr(ctrl, "clicked", ctrl.clicked + 1),
+    )
+
+    att = Attachment(name="ANSWERS.md", size_text="10KB", download_count=0, download_limit=3)
+    post = InboxPost(
+        post_id="f18ce259783c",
+        title="[반출] 답변지 - 2026-10-23 17:39:56",
+        sent_at="2026-10-23 17:40:20",
+        attachments=[att],
+    )
+
+    driver.download(post, att)
+    assert row0_post.clicked == 1
+    assert row1_other.clicked == 0
+    assert row0_att_cells[-1].clicked == 1

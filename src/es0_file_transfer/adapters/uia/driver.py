@@ -106,6 +106,7 @@ class UiaFtcDriver:
         self.main_hwnd: int = 0
         self.session_info: SessionInfo | None = None
         self._selected_post_id: str | None = None
+        self._post_row_index: dict[str, int] = {}
         self._cached_download_dir: Path | None = None
 
     def ensure_session(self) -> SessionInfo:
@@ -171,7 +172,7 @@ class UiaFtcDriver:
         """Poll and dismiss any modal or completion popups belonging to FTC."""
         pid = self.app.process if (self.app and getattr(self.app, "process", None)) else 0
         if not pid:
-            pids = find_ftc_processes(self.config.ftc.program_path.name)
+            pids = find_ftc_processes(self.config.ftc.program_path.name, self.profile)
             pid = pids[0] if pids else 0
         if not pid:
             return []
@@ -186,12 +187,13 @@ class UiaFtcDriver:
                 pid,
                 allowed_buttons=["확인", "예", "OK", "닫기", "덮어쓰기", "저장", "Yes", "Close"],
                 exclude_hwnds=exclude,
+                profile=self.profile,
             )
             if popups:
                 collected.extend(popups)
                 deadline = max(deadline, time.time() + 0.3)
 
-            has_active = has_visible_popup_windows(pid, exclude_hwnds=exclude)
+            has_active = has_visible_popup_windows(pid, exclude_hwnds=exclude, profile=self.profile)
             main_disabled = False
             if self.main_hwnd and win32gui.IsWindow(self.main_hwnd):
                 try:
@@ -212,10 +214,12 @@ class UiaFtcDriver:
         """Close all remaining alert/popup windows and minimize FTC main window."""
         pid = self.app.process if (self.app and getattr(self.app, "process", None)) else 0
         if not pid:
-            pids = find_ftc_processes(self.config.ftc.program_path.name)
+            pids = find_ftc_processes(self.config.ftc.program_path.name, self.profile)
             pid = pids[0] if pids else 0
         if pid:
-            cleanup_ftc_windows(pid, self.main_hwnd, self.config.behavior.window_mode)
+            cleanup_ftc_windows(
+                pid, self.main_hwnd, self.config.behavior.window_mode, profile=self.profile
+            )
 
     def send_to_me(self, files: list[Path], title: str, desc: str) -> None:
         app = self._get_app()
@@ -223,7 +227,7 @@ class UiaFtcDriver:
         # Find ribbon "내게 보내기"
         ribbon = None
         for c in main_win.descendants():
-            if c.element_info.automation_id == "ribbonControl":
+            if c.element_info.automation_id == self.profile.ribbon_auto_id:
                 ribbon = c
                 break
 
@@ -263,9 +267,20 @@ class UiaFtcDriver:
 
         popup = app.window(handle=popup_hwnd)
 
-        title_ctrl = find_child(popup, auto_id="txtTitle")
-        text_ctrl = find_child(popup, auto_id="txtText")
-        file_btn = find_child(popup, auto_id="btnFileOpenDialog")
+        # Ensure target network checkbox (chkNetwork_01) is checked if present
+        if self.profile.target_network_checkbox:
+            net_chk = find_child(popup, auto_id=self.profile.target_network_checkbox)
+            if net_chk is not None:
+                try:
+                    t_state = getattr(net_chk.iface_toggle, "CurrentToggleState", 1)
+                    if t_state == 0:
+                        post_click_hwnd(net_chk.handle)
+                except Exception:
+                    pass
+
+        title_ctrl = find_child(popup, auto_id=self.profile.send_title_input_auto_id)
+        text_ctrl = find_child(popup, auto_id=self.profile.send_desc_input_auto_id)
+        file_btn = find_child(popup, auto_id=self.profile.send_file_open_btn_auto_id)
 
         if not title_ctrl or not text_ctrl or not file_btn:
             raise Es0Error("E_UI_NOT_FOUND", "Could not find input controls in send popup")
@@ -281,7 +296,7 @@ class UiaFtcDriver:
 
         # Wait for Win32 OpenFileDialog (#32770)
         file_dialog_hwnd: int | None = None
-        dlg_deadline = time.time() + 10
+        dlg_deadline = time.time() + 15
         while time.time() < dlg_deadline:
             wins: list[int] = []
 
@@ -310,6 +325,28 @@ class UiaFtcDriver:
 
         win32gui.EnumChildWindows(file_dialog_hwnd, enum_open_c, None)
 
+        def find_deep_edit(hwnd: int) -> int | None:
+            """Recursively find Edit control with cid=1148 inside nested ComboBoxEx32/ComboBox."""
+            children: list[int] = []
+
+            def enum_cb(ch: int, _: Any) -> bool:
+                children.append(ch)
+                return True
+
+            try:
+                win32gui.EnumChildWindows(hwnd, enum_cb, None)
+            except Exception:
+                return None
+            for ch in children:
+                cls = (win32gui.GetClassName(ch) or "").upper()
+                cid = win32gui.GetDlgCtrlID(ch)
+                if cid == 1148 and "EDIT" in cls:
+                    return ch
+                found = find_deep_edit(ch)
+                if found:
+                    return found
+            return None
+
         file_edit_hwnd = None
         open_btn_hwnd = None
         for ch in open_children:
@@ -320,6 +357,10 @@ class UiaFtcDriver:
                 file_edit_hwnd = ch
             elif (cid == 1 or "열기" in txt or "&O" in txt) and "BUTTON" in cls:
                 open_btn_hwnd = ch
+
+        # Fallback: deep search for Edit control (modern IFileDialog nests Edit inside ComboBoxEx32)
+        if not file_edit_hwnd:
+            file_edit_hwnd = find_deep_edit(file_dialog_hwnd)
 
         # Inject file paths into edit box
         paths_str = " ".join(f'"{p.resolve()}"' for p in files)
@@ -334,8 +375,8 @@ class UiaFtcDriver:
         else:
             raise Es0Error("E_UI_NOT_FOUND", "Edit control in Open file dialog not found")
 
-        # Wait for file dialog to close via fast polling instead of fixed 2s sleep
-        dlg_close_deadline = time.time() + 1.5
+        # Wait for file dialog to close via fast polling instead of fixed sleep
+        dlg_close_deadline = time.time() + 3.0
         while time.time() < dlg_close_deadline:
             if not win32gui.IsWindow(file_dialog_hwnd) or not win32gui.IsWindowVisible(
                 file_dialog_hwnd
@@ -349,7 +390,7 @@ class UiaFtcDriver:
         grid_deadline = time.time() + 8
         while time.time() < grid_deadline:
             # Method 1: Check lbFileCount label (e.g., '1 개')
-            lb_file_count = find_child(popup, auto_id="lbFileCount")
+            lb_file_count = find_child(popup, auto_id=self.profile.send_file_count_label_auto_id)
             if lb_file_count:
                 txt = (
                     lb_file_count.window_text()
@@ -364,7 +405,7 @@ class UiaFtcDriver:
                         break
 
             # Method 2: Group rows in gridAttachFile by rectangle top
-            grid = find_child(popup, auto_id="gridAttachFile")
+            grid = find_child(popup, auto_id=self.profile.send_attachment_grid_auto_id)
             if grid:
                 try:
                     raw_items = [
@@ -395,16 +436,21 @@ class UiaFtcDriver:
             )
 
         # Send button
-        send_exec_btn = find_child(popup, auto_id="btnSend")
+        send_exec_btn = find_child(popup, auto_id=self.profile.send_execute_btn_auto_id)
         if not send_exec_btn:
-            raise Es0Error("E_UI_NOT_FOUND", "Could not find send button (btnSend) in send popup")
+            raise Es0Error(
+                "E_UI_NOT_FOUND",
+                f"Could not find send button ({self.profile.send_execute_btn_auto_id}) in send popup",
+            )
         post_click_hwnd(send_exec_btn.handle)
 
         # Fast-poll confirmation and completion dialogs and exit as soon as FrmPackFilePop closes
         close_deadline = time.time() + self.profile.ui_timeout_sec
         exclude_set = {self.main_hwnd, popup_hwnd} if self.main_hwnd else {popup_hwnd}
         while time.time() < close_deadline:
-            popups = handle_modal_popups(app.process, exclude_hwnds=exclude_set)
+            popups = handle_modal_popups(
+                app.process, exclude_hwnds=exclude_set, profile=self.profile
+            )
             if any("차단" in p or "정책" in p or "오류" in p or "실패" in p for p in popups):
                 raise Es0Error(
                     "E_LEGACY_REJECTED",
@@ -431,7 +477,7 @@ class UiaFtcDriver:
         main_win = self._get_main_window()
         ribbon = None
         for c in main_win.descendants():
-            if c.element_info.automation_id == "ribbonControl":
+            if c.element_info.automation_id == self.profile.ribbon_auto_id:
                 ribbon = c
                 break
 
@@ -452,16 +498,20 @@ class UiaFtcDriver:
         click_uia_screentoclient(target_hwnd, clip_btn)
         time.sleep(0.4)
         self.dismiss_popups(duration_sec=1.0)
-        handle_modal_popups(app.process)
+        handle_modal_popups(app.process, profile=self.profile)
 
     def _switch_nav_menu(self, menu_name: str) -> None:
         app = self._get_app()
         self._selected_post_id = None
-        handle_modal_popups(app.process, exclude_hwnds={self.main_hwnd} if self.main_hwnd else None)
+        handle_modal_popups(
+            app.process,
+            exclude_hwnds={self.main_hwnd} if self.main_hwnd else None,
+            profile=self.profile,
+        )
         main_win = self._get_main_window()
         nbc = None
         for c in main_win.descendants():
-            if c.element_info.automation_id == "nbcLeftMenu":
+            if c.element_info.automation_id == self.profile.nav_menu_auto_id:
                 nbc = c
                 break
 
@@ -484,7 +534,7 @@ class UiaFtcDriver:
         # Click refresh button
         btn_refresh = None
         for ch in main_win.descendants():
-            if ch.element_info.automation_id == "btnRefresh":
+            if ch.element_info.automation_id == self.profile.refresh_btn_auto_id:
                 btn_refresh = ch
                 break
         if btn_refresh:
@@ -507,11 +557,11 @@ class UiaFtcDriver:
 
                 if "제목" in c_name:
                     title = clean_v
-                elif "보낸 사람" in c_name or "송신자" in c_name:
+                elif "보낸 사람" in c_name or "보낸사람" in c_name or "송신자" in c_name:
                     sender = clean_v
-                elif "날짜" in c_name or "일시" in c_name:
+                elif "날짜" in c_name or "일자" in c_name or "일시" in c_name:
                     sent_at = clean_v
-                elif "개수" in c_name:
+                elif "개수" in c_name or "첨부" in c_name:
                     nums = re.findall(r"\d+", clean_v)
                     if nums:
                         file_count = int(nums[0])
@@ -539,12 +589,12 @@ class UiaFtcDriver:
     def list_inbox(self, limit: int = 20, filter_rule: Any | None = None) -> list[InboxPost]:
         self._switch_nav_menu(self.profile.nav_inbox)
         main_win = self._get_main_window()
-        grid = main_win.child_window(auto_id="packListGridControl")
+        grid = main_win.child_window(auto_id=self.profile.inbox_grid_auto_id)
         if not grid.exists(timeout=self.profile.ui_timeout_sec):
             raise Es0Error(
                 "E_UI_TIMEOUT",
                 f"받은 파일함 그리드를 {self.profile.ui_timeout_sec}초 내에 찾지 못함",
-                details={"screen": "main", "selector": "packListGridControl"},
+                details={"screen": "main", "selector": self.profile.inbox_grid_auto_id},
             )
 
         rows: list[Any] = []
@@ -596,10 +646,12 @@ class UiaFtcDriver:
             and filter_rule.has_any_filter()
         )
         consecutive_all_read = 0
+        older_than_since_streak = 0
         prev_sent_at = ""
         prev_att_sig: tuple[tuple[str, int], ...] | None = None
+        self._post_row_index.clear()
 
-        for row in rows[:limit]:
+        for row_idx, row in enumerate(rows[:limit]):
             try:
                 # Pre-read row summary from packListGridControl cells before clicking
                 row_title, row_sender, row_sent_at, row_file_count = self._extract_post_row_summary(
@@ -617,6 +669,7 @@ class UiaFtcDriver:
                         seen_titles.add(dedup_key)
                         eff_sent_at = row_sent_at or time.strftime("%Y-%m-%d %H:%M:%S")
                         post_id = compute_post_id(row_title, eff_sent_at, row_sender)
+                        self._post_row_index[post_id] = row_idx
                         posts.append(
                             InboxPost(
                                 post_id=post_id,
@@ -645,6 +698,7 @@ class UiaFtcDriver:
                             eff_key = f"{eff_title}|{row_sent_at}"
                             seen_titles.add(eff_key)
                             post_id = compute_post_id(eff_title, row_sent_at, row_sender)
+                            self._post_row_index[post_id] = row_idx
                             posts.append(
                                 InboxPost(
                                     post_id=post_id,
@@ -657,6 +711,10 @@ class UiaFtcDriver:
                                     ],
                                 )
                             )
+                            if since_dt and post_dt < since_dt:
+                                older_than_since_streak += 1
+                                if older_than_since_streak >= 2:
+                                    break
                             continue
 
                 # If no filters are active, stop clicking old history once we pass 3 consecutive already-read posts
@@ -672,17 +730,17 @@ class UiaFtcDriver:
                 sent_at = row_sent_at
 
                 if not title:
-                    lbl_t = find_child(main_win, auto_id="labelTitle")
+                    lbl_t = find_child(main_win, auto_id=self.profile.title_label_auto_id)
                     if lbl_t:
                         title = (lbl_t.window_text() or lbl_t.element_info.name or "").strip()
 
                 if not sent_at:
-                    lbl_d = find_child(main_win, auto_id="labelSendDate")
+                    lbl_d = find_child(main_win, auto_id=self.profile.send_date_label_auto_id)
                     if lbl_d:
                         sent_at = (lbl_d.window_text() or lbl_d.element_info.name or "").strip()
 
                 if sender == "(untrusted)":
-                    lbl_s = find_child(main_win, auto_id="labelSendName")
+                    lbl_s = find_child(main_win, auto_id=self.profile.sender_label_auto_id)
                     if lbl_s:
                         sender = (
                             lbl_s.window_text() or lbl_s.element_info.name or "(untrusted)"
@@ -698,12 +756,51 @@ class UiaFtcDriver:
                     continue
                 seen_titles.add(final_key)
 
+                post_id = compute_post_id(title, sent_at, sender)
+                self._selected_post_id = post_id
+                self._post_row_index[post_id] = row_idx
+
+                # Post-click time filter check (when row_sent_at wasn't available prior to clicking)
+                if filter_rule is not None:
+                    since_dt = getattr(filter_rule, "since", None)
+                    until_dt = getattr(filter_rule, "until", None)
+                    if (since_dt or until_dt) and sent_at:
+                        try:
+                            post_dt_clicked = parse_iso_time(sent_at.replace(" ", "T"))
+                        except Exception:
+                            post_dt_clicked = None
+                        if post_dt_clicked is not None and (
+                            (since_dt and post_dt_clicked < since_dt)
+                            or (until_dt and post_dt_clicked > until_dt)
+                        ):
+                            posts.append(
+                                InboxPost(
+                                    post_id=post_id,
+                                    title=title,
+                                    sender=sender,
+                                    sent_at=sent_at,
+                                    attachments=[
+                                        Attachment(name=f"skipped_{i}", download_count=1)
+                                        for i in range(max(row_file_count, 1))
+                                    ],
+                                )
+                            )
+                            if since_dt and post_dt_clicked < since_dt:
+                                older_than_since_streak += 1
+                                if older_than_since_streak >= 1:
+                                    break
+                            continue
+
+                older_than_since_streak = 0
+
                 # Poll gridAttachFileList with early exit as soon as current post's attachments load
                 attachments: list[Attachment] = []
                 att_deadline = time.time() + 1.8
                 while time.time() < att_deadline:
                     if prev_sent_at and row_sent_at and row_sent_at != prev_sent_at:
-                        lbl_d_cur = find_child(main_win, auto_id="labelSendDate")
+                        lbl_d_cur = find_child(
+                            main_win, auto_id=self.profile.send_date_label_auto_id
+                        )
                         if lbl_d_cur:
                             cur_d_txt = (
                                 lbl_d_cur.window_text()
@@ -732,9 +829,6 @@ class UiaFtcDriver:
 
                 prev_sent_at = sent_at
                 prev_att_sig = tuple((a.name, a.download_count) for a in attachments)
-
-                post_id = compute_post_id(title, sent_at, sender)
-                self._selected_post_id = post_id
 
                 if attachments and all(a.download_count > 0 for a in attachments):
                     consecutive_all_read += 1
@@ -818,7 +912,7 @@ class UiaFtcDriver:
                     break
             if not clicked_sb and self.app and self.main_hwnd:
                 main_win = self.app.window(handle=self.main_hwnd)
-                uc_pack = find_child(main_win, auto_id="UcPackFileInfo")
+                uc_pack = find_child(main_win, auto_id=self.profile.detail_panel_auto_id)
                 if uc_pack:
                     for ch in uc_pack.descendants():
                         if getattr(
@@ -835,14 +929,16 @@ class UiaFtcDriver:
     def _read_attachments(self, main_win: Any, expected_count: int = 0) -> list[Attachment]:
         attachments_by_name: dict[str, Attachment] = {}
         try:
-            lbl_att = find_child(main_win, auto_id="labelAttatchFile")
+            lbl_att = find_child(main_win, auto_id=self.profile.attachment_count_label_auto_id)
             if lbl_att:
                 lbl_txt = lbl_att.window_text() or getattr(lbl_att.element_info, "name", "") or ""
-                m_cnt = re.search(r"(\d+)\s*개", lbl_txt)
-                if m_cnt:
-                    expected_count = max(expected_count, int(m_cnt.group(1)))
+                # Ignore overall inbox summary (e.g. "받은 파일함 (0/15), 파일 20개") unless there is only 1 post
+                if "받은 파일함" not in lbl_txt or "/1)" in lbl_txt:
+                    m_cnt = re.search(r"(\d+)\s*개", lbl_txt)
+                    if m_cnt:
+                        expected_count = max(expected_count, int(m_cnt.group(1)))
 
-            detail_grid = main_win.child_window(auto_id="gridAttachFileList")
+            detail_grid = main_win.child_window(auto_id=self.profile.attachment_grid_auto_id)
             max_passes = 4 if expected_count > 2 else 1
 
             for pass_idx in range(max_passes):
@@ -1016,8 +1112,8 @@ class UiaFtcDriver:
         self.dismiss_popups(duration_sec=0.3)
 
         main_win = self._get_main_window()
-        grid = main_win.child_window(auto_id="packListGridControl")
-        detail_grid = main_win.child_window(auto_id="gridAttachFileList")
+        grid = main_win.child_window(auto_id=self.profile.inbox_grid_auto_id)
+        detail_grid = main_win.child_window(auto_id=self.profile.attachment_grid_auto_id)
 
         # Only re-select post row in packListGridControl if not already selected
         if self._selected_post_id != post.post_id:
@@ -1030,13 +1126,27 @@ class UiaFtcDriver:
             row_candidates = sorted(row_candidates, key=lambda x: x.rectangle().top)
 
             target_row = None
-            for r in row_candidates:
-                r_title, r_sender, r_sent_at, _ = self._extract_post_row_summary(r)
-                if r_title and r_sent_at:
-                    if compute_post_id(r_title, r_sent_at, r_sender) == post.post_id:
-                        target_row = r
-                        break
-                    if r_title == post.title.strip() and r_sent_at == post.sent_at.strip():
+            cached_idx = self._post_row_index.get(post.post_id)
+            if cached_idx is not None and 0 <= cached_idx < len(row_candidates):
+                r_cand = row_candidates[cached_idx]
+                r_title, _, _, _ = self._extract_post_row_summary(r_cand)
+                if not r_title or r_title == post.title.strip() or post.title.strip() in r_title:
+                    target_row = r_cand
+
+            if not target_row:
+                for r in row_candidates:
+                    r_title, r_sender, r_sent_at, _ = self._extract_post_row_summary(r)
+                    if r_title and r_sent_at:
+                        if compute_post_id(r_title, r_sent_at, r_sender) == post.post_id:
+                            target_row = r
+                            break
+                        if r_title == post.title.strip() and (
+                            r_sent_at == post.sent_at.strip()
+                            or post.sent_at.strip().startswith(r_sent_at)
+                        ):
+                            target_row = r
+                            break
+                    elif r_title and r_title == post.title.strip():
                         target_row = r
                         break
 
@@ -1044,10 +1154,7 @@ class UiaFtcDriver:
                 for r in row_candidates:
                     for ch in r.descendants():
                         val = _get_cell_value(ch)
-                        if val and (
-                            post.title.strip() in val
-                            or (len(val) >= 5 and val in post.title.strip())
-                        ):
+                        if val and post.title.strip() in val:
                             target_row = r
                             break
                     if target_row:
@@ -1056,7 +1163,7 @@ class UiaFtcDriver:
             if not target_row:
                 for r in grid.descendants():
                     txt = (r.window_text() or r.element_info.name or "").strip()
-                    if txt and (post.title.strip() in txt or txt in post.title.strip()):
+                    if txt and post.title.strip() in txt:
                         target_row = r
                         break
 
@@ -1101,7 +1208,7 @@ class UiaFtcDriver:
             click_uia_screentoclient(detail_grid.handle, dl_btn)
         else:
             btn_all_dl = (
-                find_child(main_win, auto_id="btnAllDownload")
+                find_child(main_win, auto_id=self.profile.download_all_btn_auto_id)
                 if len(post.attachments) == 1
                 else None
             )
@@ -1119,12 +1226,12 @@ class UiaFtcDriver:
     def list_sent(self, limit: int = 20) -> list[SentPost]:
         self._switch_nav_menu(self.profile.nav_sent)
         main_win = self._get_main_window()
-        grid = main_win.child_window(auto_id="packListGridControl")
+        grid = main_win.child_window(auto_id=self.profile.inbox_grid_auto_id)
         if not grid.exists(timeout=self.profile.ui_timeout_sec):
             raise Es0Error(
                 "E_UI_TIMEOUT",
                 f"보낸 파일함 그리드를 {self.profile.ui_timeout_sec}초 내에 찾지 못함",
-                details={"screen": "main", "selector": "packListGridControl"},
+                details={"screen": "main", "selector": self.profile.inbox_grid_auto_id},
             )
 
         rows: list[Any] = []
@@ -1186,9 +1293,9 @@ class UiaFtcDriver:
                         title = clean_v
                     elif "상태" in c_name or "결재" in c_name:
                         approval_raw = clean_v
-                    elif "날짜" in c_name or "일시" in c_name:
+                    elif "날짜" in c_name or "일자" in c_name or "일시" in c_name:
                         sent_at = clean_v
-                    elif "개수" in c_name:
+                    elif "개수" in c_name or "첨부" in c_name:
                         nums = re.findall(r"\d+", clean_v)
                         if nums:
                             file_count = int(nums[0])
@@ -1241,7 +1348,7 @@ class UiaFtcDriver:
         main_win = self._get_main_window()
         ribbon = None
         for c in main_win.descendants():
-            if c.element_info.automation_id == "ribbonControl":
+            if c.element_info.automation_id == self.profile.ribbon_auto_id:
                 ribbon = c
                 break
 
@@ -1296,16 +1403,18 @@ class UiaFtcDriver:
         popup = app.window(handle=popup_hwnd)
 
         try:
-            tab_container = find_child(popup, auto_id="tabCtrlModify")
+            tab_container = find_child(popup, auto_id=self.profile.settings_tab_ctrl_auto_id)
             tab_hwnd = tab_container.handle if tab_container else popup_hwnd
 
             # Read session timeout
             try:
-                session_tab = find_child(popup, name="세션")
+                session_tab = find_child(popup, name=self.profile.settings_tab_session_name)
                 if session_tab:
                     click_uia_screentoclient(tab_hwnd, session_tab)
                     time.sleep(0.25)
-                timeout_edit = find_child(popup, auto_id="txtSessionTimeout")
+                timeout_edit = find_child(
+                    popup, auto_id=self.profile.settings_session_timeout_auto_id
+                )
                 if timeout_edit:
                     val_text = timeout_edit.window_text()
                     if val_text.isdigit():
@@ -1315,11 +1424,11 @@ class UiaFtcDriver:
 
             # Read download path
             try:
-                path_tab = find_child(popup, name="경로")
+                path_tab = find_child(popup, name=self.profile.settings_tab_download_name)
                 if path_tab:
                     click_uia_screentoclient(tab_hwnd, path_tab)
                     time.sleep(0.25)
-                path_edit = find_child(popup, auto_id="file_download_path")
+                path_edit = find_child(popup, auto_id=self.profile.settings_download_path_auto_id)
                 if path_edit:
                     val_path = ""
                     try:
@@ -1338,7 +1447,7 @@ class UiaFtcDriver:
         finally:
             # Close dialog without saving
             try:
-                cancel_btn = find_child(popup, auto_id="cancel")
+                cancel_btn = find_child(popup, auto_id=self.profile.settings_cancel_btn_auto_id)
                 if cancel_btn:
                     post_click_hwnd(cancel_btn.handle)
                 else:
@@ -1361,7 +1470,7 @@ class UiaFtcDriver:
         main_win = self._get_main_window()
         ribbon = None
         for c in main_win.descendants():
-            if c.element_info.automation_id == "ribbonControl":
+            if c.element_info.automation_id == self.profile.ribbon_auto_id:
                 ribbon = c
                 break
 
@@ -1408,16 +1517,18 @@ class UiaFtcDriver:
             raise Es0Error("E_UI_TIMEOUT", "Settings popup (FrmModify) did not appear")
 
         popup = app.window(handle=popup_hwnd)
-        tab_container = find_child(popup, auto_id="tabCtrlModify")
+        tab_container = find_child(popup, auto_id=self.profile.settings_tab_ctrl_auto_id)
         tab_hwnd = tab_container.handle if tab_container else popup_hwnd
 
         if session_timeout is not None:
             try:
-                session_tab = find_child(popup, name="세션")
+                session_tab = find_child(popup, name=self.profile.settings_tab_session_name)
                 if session_tab:
                     click_uia_screentoclient(tab_hwnd, session_tab)
                     time.sleep(0.25)
-                timeout_edit = find_child(popup, auto_id="txtSessionTimeout")
+                timeout_edit = find_child(
+                    popup, auto_id=self.profile.settings_session_timeout_auto_id
+                )
                 if timeout_edit:
                     set_devexpress_text(timeout_edit.handle, str(session_timeout))
             except Exception as e:
@@ -1425,11 +1536,11 @@ class UiaFtcDriver:
 
         if download_dir is not None:
             try:
-                path_tab = find_child(popup, name="경로")
+                path_tab = find_child(popup, name=self.profile.settings_tab_download_name)
                 if path_tab:
                     click_uia_screentoclient(tab_hwnd, path_tab)
                     time.sleep(0.25)
-                path_edit = find_child(popup, auto_id="file_download_path")
+                path_edit = find_child(popup, auto_id=self.profile.settings_download_path_auto_id)
                 if path_edit:
                     set_devexpress_text(path_edit.handle, str(download_dir))
                     self._save_cached_download_dir(download_dir)
@@ -1437,7 +1548,7 @@ class UiaFtcDriver:
                 raise Es0Error("E_UI_NOT_FOUND", f"Failed to modify download path: {e}") from e
 
         # Click save button
-        save_btn = find_child(popup, auto_id="save")
+        save_btn = find_child(popup, auto_id=self.profile.settings_save_btn_auto_id)
         if save_btn:
             post_click_hwnd(save_btn.handle)
         time.sleep(0.4)
@@ -1445,7 +1556,7 @@ class UiaFtcDriver:
 
         # Close if still open
         if win32gui.IsWindow(popup_hwnd):
-            cancel_btn = find_child(popup, auto_id="cancel")
+            cancel_btn = find_child(popup, auto_id=self.profile.settings_cancel_btn_auto_id)
             if cancel_btn:
                 post_click_hwnd(cancel_btn.handle)
             else:
@@ -1458,11 +1569,15 @@ class UiaFtcDriver:
         return self.get_settings()
 
     def dump_ui(self) -> dict[str, Any]:
+        app = self._get_app()
         main_win = self._get_main_window()
         tree: dict[str, Any] = {
+            "profile": self.profile.name,
             "title": main_win.window_text(),
             "handle": main_win.handle,
             "children": [],
+            "descendants": [],
+            "windows": [],
         }
 
         try:
@@ -1470,9 +1585,32 @@ class UiaFtcDriver:
                 tree["children"].append(
                     {
                         "auto_id": getattr(ch.element_info, "automation_id", ""),
+                        "name": getattr(ch.element_info, "name", ""),
                         "title": ch.window_text(),
                         "control_type": getattr(ch.element_info, "control_type", ""),
                         "class_name": ch.class_name(),
+                    }
+                )
+            for desc in list(main_win.descendants())[:300]:
+                auto_id = getattr(desc.element_info, "automation_id", "") or ""
+                name = getattr(desc.element_info, "name", "") or ""
+                if auto_id or name:
+                    tree["descendants"].append(
+                        {
+                            "auto_id": auto_id,
+                            "name": name,
+                            "title": desc.window_text(),
+                            "control_type": getattr(desc.element_info, "control_type", ""),
+                            "class_name": desc.class_name(),
+                        }
+                    )
+            for w in app.windows():
+                tree["windows"].append(
+                    {
+                        "auto_id": getattr(w.element_info, "automation_id", ""),
+                        "title": w.window_text(),
+                        "handle": w.handle,
+                        "class_name": w.class_name(),
                     }
                 )
         except Exception as e:
