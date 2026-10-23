@@ -1,4 +1,4 @@
-"""Release and packaging script for ES0-file-transfer intranet deployment."""
+"""Release and packaging script for ES0-file-transfer intranet deployment (Runtime + Full Dev Suite)."""
 
 from __future__ import annotations
 
@@ -33,11 +33,10 @@ def build_versioned_prompt_text(version: str, zip_name: str) -> str:
     template_path = ROOT_DIR / "OPENCODE_PROMPT.md"
     base_text = template_path.read_text(encoding="utf-8") if template_path.exists() else ""
     header = (
-        f"# ES0-file-transfer v{version} 업무망(Intranet) 에이전트 자동 설치 프롬프트\n\n"
-        f"- **대상 패키지 파일**: `{zip_name}`\n"
+        f"# ES0-file-transfer v{version} 업무망(Intranet) 에이전트 설치 및 자체 개발·디버깅 프롬프트\n\n"
+        f"- **대상 패키지 파일**: `{zip_name}` (실행 바이너리 + 전체 원본 소스 `src/`, `tests/`, `docs/`, `scripts/` + 오프라인 개발 휠 `wheels/` 포함)\n"
         f"- **대상 버전**: `v{version}`\n\n"
     )
-    # Replace generic title and wildcard zip reference with exact versioned filename hint
     lines = base_text.splitlines()
     body = "\n".join(lines[1:]) if lines and lines[0].startswith("# ") else base_text
     body = body.replace(
@@ -54,7 +53,7 @@ def main() -> int:
     prompt_path = DIST_DIR / f"es0-file-transfer-{version}-install-prompt.md"
 
     print("========================================================")
-    print(f"  ES0-file-transfer v{version} 업무망 패키징 (Release Pipeline)")
+    print(f"  ES0-file-transfer v{version} 업무망 풀소스+바이너리 패키징")
     print("========================================================")
 
     DIST_DIR.mkdir(parents=True, exist_ok=True)
@@ -85,16 +84,26 @@ def main() -> int:
     else:
         print(f"\n[2/5] Using up-to-date binary: {exe_file} ({exe_file.stat().st_size:,} bytes)")
 
-    # 3. Ensure offline dependency wheels
-    print("\n[3/5] Verifying dependency wheels in dist/wheels...")
+    # 3. Ensure offline dependency wheels (Runtime + Dev/Test/Build wheels for intranet development)
+    print("\n[3/5] Verifying runtime & dev dependency wheels in dist/wheels...")
     for old_whl in WHEELS_DIR.glob("es0_file_transfer-*.whl"):
         old_whl.unlink()
     for whl in sorted(DIST_DIR.glob("es0_file_transfer-*.whl"), key=lambda p: p.stat().st_mtime):
         shutil.copy2(str(whl), str(WHEELS_DIR / whl.name))
 
-    existing_dep_wheels = list(WHEELS_DIR.glob("pydantic-*.whl"))
-    if not existing_dep_wheels:
-        needed_packages = ["pydantic>=2.7.0", "pywinauto>=0.6.8", "pywin32>=306"]
+    needed_packages = [
+        "pydantic>=2.7.0",
+        "pywinauto>=0.6.8",
+        "pywin32>=306",
+        "hatchling",
+        "pytest>=8.0.0",
+        "ruff>=0.4.0",
+        "pyinstaller",
+    ]
+    has_dev_wheels = bool(list(WHEELS_DIR.glob("pytest-*.whl"))) and bool(
+        list(WHEELS_DIR.glob("hatchling-*.whl"))
+    )
+    if not has_dev_wheels:
         if shutil.which("uv"):
             cmd_download = [
                 "uv",
@@ -121,14 +130,18 @@ def main() -> int:
             ]
         subprocess.run(cmd_download, cwd=str(ROOT_DIR), check=True)
 
-    # 4. Prepare staging tree
-    print("\n[4/5] Staging files for intranet packaging...")
+    # 4. Prepare staging tree (Full repository source + binary + offline wheels)
+    print("\n[4/5] Staging full source code, tests, docs, scripts, and binaries...")
     staging_dir = DIST_DIR / "staging" / PACKAGE_NAME
     if staging_dir.exists():
         shutil.rmtree(str(staging_dir))
     staging_dir.mkdir(parents=True, exist_ok=True)
 
     files_to_copy = [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md",
+        "CHANGELOG.md",
         "OPENCODE_PROMPT.md",
         "config.ini.template",
         "install.bat",
@@ -139,6 +152,9 @@ def main() -> int:
         "THIRD_PARTY_NOTICES.txt",
         "pyproject.toml",
         "uv.lock",
+        "uv.toml",
+        ".gitignore",
+        ".gitattributes",
     ]
     for fn in files_to_copy:
         src = ROOT_DIR / fn
@@ -158,14 +174,17 @@ def main() -> int:
     if internal_dir.exists():
         shutil.copytree(str(internal_dir), str(staging_dir / "_internal"), dirs_exist_ok=True)
 
-    # Copy directories
-    shutil.copytree(str(ROOT_DIR / "skill"), str(staging_dir / "skill"), dirs_exist_ok=True)
-    shutil.copytree(
-        str(ROOT_DIR / "src"),
-        str(staging_dir / "src"),
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
-        dirs_exist_ok=True,
-    )
+    # Copy all source, test, doc, script, skill, and wheel directories
+    ignore_cache = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "old")
+    for folder_name in ["src", "tests", "docs", "scripts", "skill"]:
+        src_folder = ROOT_DIR / folder_name
+        if src_folder.exists():
+            shutil.copytree(
+                str(src_folder),
+                str(staging_dir / folder_name),
+                ignore=ignore_cache,
+                dirs_exist_ok=True,
+            )
     shutil.copytree(str(WHEELS_DIR), str(staging_dir / "wheels"), dirs_exist_ok=True)
 
     # Generate SHA256SUMS.txt
@@ -181,7 +200,7 @@ def main() -> int:
     sums_path.write_text("".join(checksum_lines), encoding="utf-8")
 
     # 5. Create ZIP archive
-    print(f"\n[5/5] Compressing package into {zip_path}...")
+    print(f"\n[5/5] Compressing full package into {zip_path}...")
     if zip_path.exists():
         zip_path.unlink()
 
@@ -205,7 +224,7 @@ def main() -> int:
         leftover.unlink(missing_ok=True)
 
     print("\n========================================================")
-    print("  패키징 완료 (Packaging Complete)")
+    print("  패키징 완료 (Full Source + Dev + Binary Package)")
     print("========================================================")
     print(f"  Archive: {zip_path} ({zip_path.stat().st_size:,} bytes)")
     print(f"  Prompt : {prompt_path} ({prompt_path.stat().st_size:,} bytes)")
