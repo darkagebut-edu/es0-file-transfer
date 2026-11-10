@@ -392,7 +392,7 @@ def test_handle_modal_popups_never_closes_main_ftc_window_even_without_exclude_h
     monkeypatch.setattr(
         win32.win32gui,
         "GetWindowText",
-        lambda hwnd: "이상영 님의 인터넷망 자료전송" if hwnd == 1000 else "",
+        lambda hwnd: "홍길동 님의 인터넷망 자료전송" if hwnd == 1000 else "",
     )
     monkeypatch.setattr(
         win32.win32gui,
@@ -546,10 +546,10 @@ def test_profiles_internet_and_intranet_schema_and_regex() -> None:
     assert intra.desc_required is True
 
     assert re.search(inet.login_title_re, "인터넷망 로그인")
-    assert re.search(inet.main_title_re, "이상영 님의 인터넷망 자료전송")
+    assert re.search(inet.main_title_re, "홍길동 님의 인터넷망 자료전송")
     assert re.search(intra.login_title_re, "업무망 로그인")
     assert re.search(intra.login_title_re, "망간 자료전송 로그인")
-    assert re.search(intra.main_title_re, "이상영 님의 업무망 자료전송")
+    assert re.search(intra.main_title_re, "홍길동 님의 업무망 자료전송")
 
     assert intra.inbox_grid_auto_id == "packListGridControl"
     assert intra.attachment_grid_auto_id == "gridAttachFileList"
@@ -581,14 +581,14 @@ def test_extract_post_row_summary_supports_both_internet_and_intranet_columns() 
         children=[
             FakeElement("선택 row 0", "DataItem", "Unchecked"),
             FakeElement("제목 row 0", "DataItem", "[반출] 답변지 - 2026-10-23 17:39:56"),
-            FakeElement("보낸사람 row 0", "DataItem", "이상영"),
+            FakeElement("보낸사람 row 0", "DataItem", "홍길동"),
             FakeElement("수신일자 row 0", "DataItem", "2026-10-23 17:40:20"),
             FakeElement("첨부 row 0", "DataItem", "2"),
         ],
     )
     title, sender, sent_at, file_count = driver._extract_post_row_summary(intranet_row)
     assert title == "[반출] 답변지 - 2026-10-23 17:39:56"
-    assert sender == "이상영"
+    assert sender == "홍길동"
     assert sent_at == "2026-10-23 17:40:20"
     assert file_count == 2
 

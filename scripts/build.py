@@ -68,6 +68,18 @@ def main() -> int:
         "win32clipboard",
         "--hidden-import",
         "pydantic",
+        "--exclude-module",
+        "mypy",
+        "--exclude-module",
+        "pytest",
+        "--exclude-module",
+        "_pytest",
+        "--exclude-module",
+        "ruff",
+        "--exclude-module",
+        "pip",
+        "--exclude-module",
+        "setuptools",
         str(ENTRY_POINT),
     ]
 

@@ -15,10 +15,27 @@ $Candidates = @(
     "C:\Python312\python.exe",
     "C:\Program Files\Python312\python.exe"
 )
+if ($env:APPDATA -and (Test-Path "$env:APPDATA\uv\python")) {
+    $uvPythons = Get-ChildItem -Path "$env:APPDATA\uv\python" -Filter "cpython-3.12*" -Directory -ErrorAction SilentlyContinue
+    foreach ($dir in $uvPythons) {
+        $Candidates += (Join-Path $dir.FullName "python.exe")
+    }
+}
 foreach ($c in $Candidates) {
     if (Test-Path $c) {
         $PyExe = $c
         break
+    }
+}
+if (-not $PyExe) {
+    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyLauncher) {
+        try {
+            $detected = & py -3.12 -c "import sys; print(sys.executable)" 2>$null
+            if ($LASTEXITCODE -eq 0 -and $detected -and (Test-Path $detected.Trim())) {
+                $PyExe = $detected.Trim()
+            }
+        } catch {}
     }
 }
 if (-not $PyExe) {
@@ -29,7 +46,7 @@ if (-not $PyExe) {
 }
 if (-not $PyExe) {
     Write-Host "[ERROR] Python 3.12가 설치되어 있지 않거나 찾을 수 없습니다." -ForegroundColor Red
-    Write-Host "먼저 python-3.12.10-amd64.exe 를 설치해 주십시오." -ForegroundColor Yellow
+    Write-Host "Python 무설치 환경에서는 dist\es0-file-transfer.exe 단독 실행 파일을 바로 사용할 수 있습니다." -ForegroundColor Yellow
     exit 1
 }
 Write-Host "[1/6] Python 확인: $PyExe" -ForegroundColor Green
@@ -48,16 +65,17 @@ if (-not (Test-Path $VenvPy)) {
     Write-Host "`n[2/6] 기존 가상환경(.venv) 사용: $VenvDir" -ForegroundColor Green
 }
 
-# 3. 오프라인 휠(wheels/) 및 Editable 소스(-e .) 일괄 설치
-Write-Host "`n[3/6] 오프라인 의존성 휠 및 Editable(-e .) 소스 연결 중..." -ForegroundColor Yellow
+# 3. 오프라인 휠(wheels/) 또는 온라인 패키지 및 Editable 소스(-e .) 일괄 설치
 $WheelsDir = Join-Path $ScriptDir "wheels"
-if (-not (Test-Path $WheelsDir)) {
-    Write-Host "[ERROR] wheels 폴더를 찾을 수 없습니다: $WheelsDir" -ForegroundColor Red
-    exit 1
+if (Test-Path $WheelsDir) {
+    Write-Host "`n[3/6] 오프라인 의존성 휠(wheels/) 및 Editable(-e .) 소스 연결 중..." -ForegroundColor Yellow
+    & $VenvPy -m pip install --no-index --find-links="$WheelsDir" -e . pytest pytest-cov ruff mypy types-pywin32 pyinstaller
+} else {
+    Write-Host "`n[3/6] wheels/ 폴더가 없어 온라인 PyPI를 통해 Editable(-e .) 소스 및 의존성 설치 중..." -ForegroundColor Yellow
+    & $VenvPy -m pip install -e . pytest pytest-cov ruff mypy types-pywin32 pyinstaller
 }
-& $VenvPy -m pip install --no-index --find-links="$WheelsDir" -e . pytest pytest-cov ruff mypy types-pywin32 pyinstaller
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "[ERROR] 오프라인 패키지 설치 중 오류가 발생했습니다." -ForegroundColor Red
+    Write-Host "[ERROR] 패키지 설치 중 오류가 발생했습니다." -ForegroundColor Red
     exit $LASTEXITCODE
 }
 

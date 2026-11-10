@@ -1,0 +1,48 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 731 >>
+stream
+BT
+/F1 12 Tf
+50 750 Td
+16 TL
+(ES0-file-transfer Mock Document: Daily Weather & Disaster Analysis Report) Tj T*
+(Date: 2026-10-12 13:00 KST) Tj T*
+(Classification: Public Mock Data \(Zero Personal Information\)) Tj T*
+(-------------------------------------------------------------------------) Tj T*
+(1. Executive Summary) Tj T*
+(   - 8 major stations observed normal autumn atmospheric conditions.) Tj T*
+(   - Average temperature: 19.8 C | Average humidity: 50.1%) Tj T*
+(   - Jeju station \(184\) recorded 0.5 mm precipitation and 5.1 m/s wind.) Tj T*
+(2. Integrity Verification Metadata) Tj T*
+(   - Paired Dataset: weather_20261012_1300.csv) Tj T*
+(   - Transfer Mode: Automated Cross-Network Send/Receive via ES0 CLI) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000001029 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1099
+%%EOF

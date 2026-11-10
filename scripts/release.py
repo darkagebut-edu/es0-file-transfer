@@ -118,8 +118,15 @@ def main() -> int:
         if src.exists():
             shutil.copy2(str(src), str(staging_dir / fn))
 
-    ignore_cache = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "old")
-    for folder_name in ["src", "tests", "docs", "scripts", "skill"]:
+    ignore_cache = shutil.ignore_patterns(
+        "__pycache__",
+        "*.pyc",
+        "*.pyo",
+        "old",
+        "2026_*",
+        "HANDOFF_*",
+    )
+    for folder_name in ["src", "tests", "docs", "scripts", "skill", "mock_data"]:
         src_folder = ROOT_DIR / folder_name
         if src_folder.exists():
             shutil.copytree(
@@ -130,6 +137,15 @@ def main() -> int:
             )
     shutil.copytree(str(WHEELS_DIR), str(staging_dir / "wheels"), dirs_exist_ok=True)
 
+    # Include standalone executable and _internal runtime in dist/ inside the all-in-one package
+    exe_file = DIST_DIR / "es0-file-transfer.exe"
+    internal_dir = DIST_DIR / "_internal"
+    if exe_file.exists() and internal_dir.exists():
+        staging_dist = staging_dir / "dist"
+        staging_dist.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(str(exe_file), str(staging_dist / "es0-file-transfer.exe"))
+        shutil.copytree(str(internal_dir), str(staging_dist / "_internal"), dirs_exist_ok=True)
+
     # Generate SHA256SUMS.txt
     checksum_lines: list[str] = []
     for p in sorted(staging_dir.rglob("*")):
@@ -139,16 +155,45 @@ def main() -> int:
             checksum_lines.append(f"{digest}  {rel_path}\n")
     (staging_dir / "SHA256SUMS.txt").write_text("".join(checksum_lines), encoding="utf-8")
 
-    # 3. Create single ZIP archive
-    print(f"\n[3/3] Compressing into single archive: {zip_path}...")
-    if zip_path.exists():
-        zip_path.unlink()
+    # 3. Create single ZIP archive (dev-kit / all-in-one) and standalone ZIP archive
+    all_in_one_name = f"es0-file-transfer-{version}-all-in-one.zip"
+    all_in_one_path = DIST_DIR / all_in_one_name
+    standalone_name = f"es0-file-transfer-{version}-win64-standalone.zip"
+    standalone_path = DIST_DIR / standalone_name
+
+    print(
+        f"\n[3/3] Compressing into archives: {zip_path.name}, {all_in_one_name}, {standalone_name}..."
+    )
+    for p_zip in (zip_path, all_in_one_path, standalone_path):
+        if p_zip.exists():
+            p_zip.unlink()
 
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for p in sorted(staging_dir.rglob("*")):
             if p.is_file():
-                arcname = f"{PACKAGE_NAME}/{p.relative_to(staging_dir).as_posix()}"
+                arcname = f"es0-file-transfer/{p.relative_to(staging_dir).as_posix()}"
                 zf.write(p, arcname)
+
+    shutil.copy2(str(zip_path), str(all_in_one_path))
+
+    if exe_file.exists() and internal_dir.exists():
+        with zipfile.ZipFile(standalone_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+            zf.write(exe_file, "es0-file-transfer/es0-file-transfer.exe")
+            for p in sorted(internal_dir.rglob("*")):
+                if p.is_file():
+                    rel = p.relative_to(internal_dir).as_posix()
+                    zf.write(p, f"es0-file-transfer/_internal/{rel}")
+            for folder_name in ("skill", "mock_data"):
+                folder_path = ROOT_DIR / folder_name
+                if folder_path.exists():
+                    for p in sorted(folder_path.rglob("*")):
+                        if p.is_file():
+                            rel = p.relative_to(ROOT_DIR).as_posix()
+                            zf.write(p, f"es0-file-transfer/{rel}")
+            for fn in ("README.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "config.ini.template"):
+                f_path = ROOT_DIR / fn
+                if f_path.exists():
+                    zf.write(f_path, f"es0-file-transfer/{fn}")
 
     zip_digest = sha256_file(zip_path)
 
@@ -157,8 +202,16 @@ def main() -> int:
     shutil.rmtree(str(WHEELS_DIR), ignore_errors=True)
     old_dir = DIST_DIR / "old"
     old_dir.mkdir(parents=True, exist_ok=True)
+    keep_names = {
+        "es0-file-transfer.exe",
+        "_internal",
+        "old",
+        zip_name,
+        all_in_one_name,
+        standalone_name,
+    }
     for item in DIST_DIR.iterdir():
-        if item.name in ("es0-file-transfer.exe", "_internal", "old", zip_name):
+        if item.name in keep_names:
             continue
         dest = old_dir / item.name
         if dest.exists():
@@ -169,10 +222,12 @@ def main() -> int:
         shutil.move(str(item), str(dest))
 
     print("\n========================================================")
-    print("  단일 개발용 파일셋 패키징 완료")
+    print("  단일 개발용 파일셋 및 단독 실행 파일 패키징 완료")
     print("========================================================")
-    print(f"  Archive: {zip_path} ({zip_path.stat().st_size:,} bytes)")
-    print(f"  SHA256 : {zip_digest}")
+    print(f"  All-in-One: {all_in_one_path} ({all_in_one_path.stat().st_size:,} bytes)")
+    if standalone_path.exists():
+        print(f"  Standalone: {standalone_path} ({standalone_path.stat().st_size:,} bytes)")
+    print(f"  SHA256    : {zip_digest}")
     print("========================================================")
     return 0
 
