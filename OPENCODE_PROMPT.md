@@ -17,8 +17,8 @@
 2. `wheels/` 폴더의 오프라인 휠 32종(`editables`, `hatchling`, `pydantic`, `pywinauto`, `pywin32`, `pytest`, `ruff`, `mypy`, `pyinstaller` 등)을 네트워크 없이 일괄 설치
 3. 원본 소스(`src/es0_file_transfer`)를 **Editable 모드(`pip install -e .`)**로 연결 — **이후 `src/` 안의 파이썬 코드를 수정하면 재빌드 없이 즉시 `es0-file-transfer` 명령에 반영됨**
 4. 사용자 `PATH` 환경변수 최상단에 `.venv\Scripts` 등록 (기존 구버전 경로 자동 정리)
-5. `es0-file-transfer setup config --profile intranet` 및 `es0-file-transfer setup install --target opencode` 실행
-6. `pytest -m "not live"` (62개 테스트) 및 `es0-file-transfer doctor` 검증
+5. `es0-file-transfer setup config --auto-detect` 및 `es0-file-transfer setup install --target all` 실행
+6. `pytest -m "not live"` (65개 테스트) 및 `es0-file-transfer doctor` 검증
 
 ---
 

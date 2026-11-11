@@ -178,11 +178,15 @@ def main() -> int:
 
     if exe_file.exists() and internal_dir.exists():
         with zipfile.ZipFile(standalone_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-            zf.write(exe_file, "es0-file-transfer/es0-file-transfer.exe")
+            zf.write(exe_file, "es0-file-transfer/dist/es0-file-transfer.exe")
             for p in sorted(internal_dir.rglob("*")):
                 if p.is_file():
                     rel = p.relative_to(internal_dir).as_posix()
-                    zf.write(p, f"es0-file-transfer/_internal/{rel}")
+                    zf.write(p, f"es0-file-transfer/dist/_internal/{rel}")
+            zf.writestr(
+                "es0-file-transfer/es0-file-transfer.cmd",
+                '@echo off\r\n"%~dp0dist\\es0-file-transfer.exe" %*\r\n',
+            )
             for folder_name in ("skill", "mock_data"):
                 folder_path = ROOT_DIR / folder_name
                 if folder_path.exists():
@@ -190,7 +194,14 @@ def main() -> int:
                         if p.is_file():
                             rel = p.relative_to(ROOT_DIR).as_posix()
                             zf.write(p, f"es0-file-transfer/{rel}")
-            for fn in ("README.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "config.ini.template"):
+            for fn in (
+                "install.bat",
+                "install.ps1",
+                "README.md",
+                "LICENSE",
+                "THIRD_PARTY_NOTICES.txt",
+                "config.ini.template",
+            ):
                 f_path = ROOT_DIR / fn
                 if f_path.exists():
                     zf.write(f_path, f"es0-file-transfer/{fn}")
