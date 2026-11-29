@@ -3,10 +3,10 @@
 **망분리 환경(인터넷망 ↔ 업무망) 행정업무 자동화를 위한 AI 에이전트 망간자료전송 스킬 및 CLI 래퍼**
 
 > **상태**: 구현 및 인터넷망·업무망 양방향 실측 검증 완료 (단위·계약 자동화 테스트 65종 100% 통과)  
-> **공공 GitLab 저장소**: [`https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer`](https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer)  
-> **최신 릴리스 다운로드 (권장)**: [`https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer/-/releases/permalink/latest`](https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer/-/releases/permalink/latest)
-> - **올인원 배포 패키지 (`es0-file-transfer-win64-all-in-one.zip`)**: 단독 실행 바이너리(`dist/es0-file-transfer.exe` + `_internal/`) + 오프라인 휠(`wheels/`) + 모의데이터(`mock_data/`) + 전체 소스·테스트 포함 ([직접 다운로드](https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer/-/releases/permalink/latest/downloads/es0-file-transfer-win64-all-in-one.zip))
-> - **경량 단독 실행 패키지 (`es0-file-transfer-win64-standalone.zip`)**: Python 무설치 PC 즉시 구동용 실행 파일 + 스킬(`skill/`) + 모의데이터(`mock_data/`) ([직접 다운로드](https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer/-/releases/permalink/latest/downloads/es0-file-transfer-win64-standalone.zip))
+> **GitHub 저장소**: [`https://github.com/darkagebut-edu/es0-file-transfer`](https://github.com/darkagebut-edu/es0-file-transfer)  
+> **최신 릴리스 다운로드 (권장)**: [`https://github.com/darkagebut-edu/es0-file-transfer/releases/latest`](https://github.com/darkagebut-edu/es0-file-transfer/releases/latest)
+> - **올인원 배포 패키지 (`es0-file-transfer-win64-all-in-one.zip`)**: 단독 실행 바이너리(`dist/es0-file-transfer.exe` + `_internal/`) + 오프라인 휠(`wheels/`) + 전체 소스·테스트 포함 ([직접 다운로드](https://github.com/darkagebut-edu/es0-file-transfer/releases/latest/download/es0-file-transfer-win64-all-in-one.zip))
+> - **경량 단독 실행 패키지 (`es0-file-transfer-win64-standalone.zip`)**: Python 무설치 PC 즉시 구동용 실행 파일 + 스킬(`skill/`) ([직접 다운로드](https://github.com/darkagebut-edu/es0-file-transfer/releases/latest/download/es0-file-transfer-win64-standalone.zip))
 
 ---
 
@@ -24,7 +24,7 @@
    - [3.1 실행 환경](#31-실행-환경)
    - [3.2 설치·실행 절차 (단계 1 ~ 단계 4)](#32-설치실행-절차-단계-1--단계-4)
    - [3.3 LLM 연결 설정 (행안부 AI 공통기반 모델 연동 및 교체)](#33-llm-연결-설정-행안부-ai-공통기반-모델-연동-및-교체)
-   - [3.4 모의데이터 안내 (mock_data 3종 및 FakeFtcDriver)](#34-모의데이터-안내-mock_data-3종-및-fakeftcdriver)
+   - [3.4 시뮬레이션 드라이버 안내 (FakeFtcDriver)](#34-시뮬레이션-드라이버-안내-fakeftcdriver)
    - [3.5 기능 사용 순서 (핵심 흐름 1 ~ 3)](#35-기능-사용-순서-핵심-흐름-1--3)
    - [3.6 알려진 제약 사항 및 오픈소스 라이선스](#36-알려진-제약-사항-및-오픈소스-라이선스)
 4. [설계 문서 색인](#4-설계-문서-색인)
@@ -40,7 +40,7 @@
 | **과제명 (도구 이름)** | **ES0-file-transfer : 망분리 환경(인터넷망 ↔ 업무망) 행정업무 자동화를 위한 AI 에이전트 망간자료전송 스킬 및 CLI 래퍼** |
 | **결과물 형태** | **데스크톱 CLI 실행 파일(`es0-file-transfer.exe`) + AI 에이전트 스킬 패키지([`skill/SKILL.md`](skill/SKILL.md))** |
 | **사용 모델명 / 교체 가능여부** | **특정 LLM 비종속 (100% 교체 가능)**<br>• **폐쇄망(업무망) / 행안부 AI 공통기반 모델**: EXAONE, Gemma, Llama, Solar, HyperCLOVA X, GPT-OSS 등 OpenAI 호환 API 모델 (`opencode` 연동)<br>• **인터넷망 상용 모델**: Gemini, Claude, GPT 시리즈 등 (`Antigravity`, `Claude Code`, `opencode` 연동)<br>※ 자연어 해석(LLM)과 레거시 UI 제어(CLI 래퍼)를 완전 분리하여 코드 수정 없이 설정 파일 변경만으로 즉시 모델 교체 가능 |
-| **공공 GitLab 프로젝트 링크** | [`https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer`](https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer) |
+| **GitHub 저장소 링크** | [`https://github.com/darkagebut-edu/es0-file-transfer`](https://github.com/darkagebut-edu/es0-file-transfer) |
 
 ### 나. 문제 인식과 해결 접근 : "공공 AI 자동화의 마지막 1마일(Last-Mile) 단절 해소"
 
@@ -126,10 +126,6 @@ es0-file-transfer/
 ├── install.bat / install.ps1        # 원클릭 오프라인/온라인 가상환경(.venv) 구축 및 스킬 자동 등록 스크립트
 ├── pyproject.toml                   # 프로젝트 메타데이터 및 단일 버전 원천(SSOT)
 ├── config.ini.template              # 외부 격리 설정 파일 템플릿
-├── mock_data/                       # 심사·시연용 모의 데이터 3종 (개인정보 0건)
-│   ├── weather_20261012_1300.csv    # 기상 관측 통계 모의 데이터 (CSV)
-│   ├── daily_analysis_report.pdf    # 일일 기상·재난 분석 요약 보고서 (PDF)
-│   └── handover_summary_memo.txt    # 클립보드 전송용 업무 인계 요약 메모 (TXT)
 ├── skill/                           # 에이전트 탑재용 스킬 패키지
 │   ├── SKILL.md                     # 에이전트 행동 수칙 및 1-Shot 호출 지침
 │   └── references/cli.md            # CLI 상세 계약 레퍼런스
@@ -295,7 +291,7 @@ stateDiagram-v2
       "description": "일일 기상관측 통계 및 분석 보고서",
       "files": [
         {
-          "path": "D:\\es0-file-transfer\\mock_data\\weather_20261012_1300.csv",
+          "path": "D:\\work\\weather_20261012_1300.csv",
           "size": 524,
           "sha256": "..."
         }
@@ -384,15 +380,14 @@ stateDiagram-v2
 ### 3.2 설치·실행 절차 (단계 1 ~ 단계 4)
 
 #### 단계 1: 산출물 패키지 확보 및 압축 해제
-1. 공공 GitLab [최신 릴리스 페이지](https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer/-/releases/permalink/latest)에서 **`es0-file-transfer-win64-all-in-one.zip`**을 내려받아 로컬 폴더(예: `D:\es0-file-transfer`)에 압축을 해제하거나, Git 저장소를 클론합니다:
+1. GitHub [최신 릴리스 페이지](https://github.com/darkagebut-edu/es0-file-transfer/releases/latest)에서 **`es0-file-transfer-win64-all-in-one.zip`**을 내려받아 로컬 폴더(예: `D:\es0-file-transfer`)에 압축을 해제하거나, Git 저장소를 클론합니다:
    ```powershell
-   git clone https://gitlab.aigov.go.kr/darkagebut/es0-file-transfer.git D:\es0-file-transfer
+   git clone https://github.com/darkagebut-edu/es0-file-transfer.git D:\es0-file-transfer
    cd D:\es0-file-transfer
    ```
 2. 주요 디렉터리 구성을 확인합니다:
    - `install.bat` / `install.ps1` : 원클릭 가상환경(`.venv`) 구축, `PATH` 등록, 에이전트 스킬 자동 설치 스크립트
    - `dist/es0-file-transfer.exe` : 파이썬 무설치 단독 실행 파일 (올인원/단독 실행 릴리스 패키지에 포함, 또는 `uv run python scripts/build.py`로 즉시 빌드 가능)
-   - `mock_data/` : 시연 및 테스트용 모의 데이터 3종 (`weather_20261012_1300.csv`, `daily_analysis_report.pdf`, `handover_summary_memo.txt`)
    - `src/es0_file_transfer/` : 원본 Python 소스코드 (`cli`, `services`, `core`, `ports`, `adapters`, `infra`)
    - `skill/` : AI 에이전트 탑재용 스킬 명세서(`SKILL.md`) 및 CLI 계약 참조 문서(`references/cli.md`)
    - `tests/` : 단위 테스트(`tests/unit/`) 및 가짜 드라이버 계약 테스트(`tests/contract/`) 총 65종
@@ -500,16 +495,13 @@ es0-file-transfer doctor
 
 ---
 
-### 3.4 모의데이터 안내 (`mock_data` 3종 및 `FakeFtcDriver`)
+### 3.4 시뮬레이션 드라이버 안내 (`FakeFtcDriver`)
 
-개인정보 및 민감정보가 전혀 포함되지 않은 **송수신 시연용 샘플 파일 3종([`mock_data/`](mock_data/))**과 **망간SW 미설치 심사 환경을 위한 내장 시뮬레이션 드라이버([`FakeFtcDriver`](src/es0_file_transfer/adapters/fake/driver.py))**를 제공합니다.
+망간SW 미설치 환경에서도 송수신 로직과 CLI JSON 계약을 검증할 수 있도록 **내장 시뮬레이션 드라이버([`FakeFtcDriver`](src/es0_file_transfer/adapters/fake/driver.py))**를 제공합니다.
 
-| 연번 | 파일명 (경로) | 용도 및 데이터 구성 | 투입 방법 |
+| 연번 | 대상 모듈 (경로) | 용도 및 검증 범위 | 실행 방법 |
 | :---: | :--- | :--- | :--- |
-| **1** | [`mock_data/weather_20261012_1300.csv`](mock_data/weather_20261012_1300.csv) | • **용도**: 파일 송신(`send`) 및 시각·정규식 필터 기반 선별 수신(`receive --name-regex`) 시연용<br>• **내용**: 지점코드, 관측일시, 기온, 강수량, 풍속 등으로 구성된 공개 기상 통계 모의 데이터 | `es0-file-transfer send "mock_data\weather_20261012_1300.csv" --dry-run` 또는 에이전트에게 자연어로 전송 지시 |
-| **2** | [`mock_data/daily_analysis_report.pdf`](mock_data/daily_analysis_report.pdf) | • **용도**: 다중 파일 동시 송신 및 파일 크기·SHA-256 해시 무결성 검증 시연용<br>• **내용**: 일일 기상·재난 분석 요약 보고서 모의 문서(PDF) | `es0-file-transfer send "mock_data\weather_20261012_1300.csv" "mock_data\daily_analysis_report.pdf" --dry-run` |
-| **3** | [`mock_data/handover_summary_memo.txt`](mock_data/handover_summary_memo.txt) | • **용도**: 망간 클립보드 텍스트 전송(`clipboard --text-file`) 시연용<br>• **내용**: 업무망 전달용 주요 현안 및 요약 텍스트 메모(UTF-8) | `es0-file-transfer clipboard --text-file "mock_data\handover_summary_memo.txt" --dry-run` |
-| **4** | [`src/es0_file_transfer/adapters/fake/driver.py`](src/es0_file_transfer/adapters/fake/driver.py) | • **용도**: 망간SW가 없는 심사위원 PC에서 받은파일함 목록, 다운로드 횟수 차감, 결재 승인/반려, 타임아웃 복구를 완벽히 재현하는 시뮬레이션 데이터 | `.\.venv\Scripts\pytest.exe -m "not live" -v` 실행 시 자동 투입 |
+| **1** | [`src/es0_file_transfer/adapters/fake/driver.py`](src/es0_file_transfer/adapters/fake/driver.py) | • **용도**: 망간SW가 없는 PC에서 받은파일함 목록, 다운로드 횟수 차감, 결재 승인/반려, 타임아웃 복구를 완벽히 재현하는 시뮬레이션 드라이버 | `.\.venv\Scripts\pytest.exe -m "not live" -v` 실행 시 자동 투입 |
 
 - **원본 자료 보호 원칙 준수**: `send` 및 `clipboard`에 투입되는 모든 원본 파일은 **읽기 전용**으로만 접근하여 파일 크기와 SHA-256 해시만 산출하며, 원본 파일의 수정·이동·삭제를 일체 수행하지 않습니다.
 
@@ -520,14 +512,14 @@ es0-file-transfer doctor
 #### [핵심 흐름 1] 다중 파일 '내게 보내기' 망간 송신 및 결재 상태 검증 (`send`)
 1. **시나리오**: 인터넷망에서 생성한 분석 데이터(`weather_20261012_1300.csv`)와 보고서(`daily_analysis_report.pdf`)를 업무망으로 송신하고 승인 여부를 확인합니다.
 2. **AI 에이전트 자연어 명령**:
-   > *"mock_data 폴더의 기상 CSV 파일과 일일 분석 보고서 PDF를 '기상관측 자료 반입'이라는 제목으로 업무망으로 보내줘."*
-3. **CLI 실행 명령 (심사위원 터미널 직접 구동 가능)**:
+   > *"작업 폴더의 기상 CSV 파일과 일일 분석 보고서 PDF를 '기상관측 자료 반입'이라는 제목으로 업무망으로 보내줘."*
+3. **CLI 실행 명령 (터미널 직접 구동 가능)**:
    ```powershell
    # [1단계: 사전 검증 (--dry-run)] 망간SW 미설치 PC에서도 즉시 결과 JSON 확인 가능
-   es0-file-transfer send "mock_data\weather_20261012_1300.csv" "mock_data\daily_analysis_report.pdf" --title "기상관측 자료 반입" --desc "일일 기상관측 통계 및 분석 보고서" --dry-run
+   es0-file-transfer send "D:\work\weather_20261012_1300.csv" "D:\work\daily_analysis_report.pdf" --title "기상관측 자료 반입" --desc "일일 기상관측 통계 및 분석 보고서" --dry-run
 
    # [2단계: 실제 송신 실행] 망간SW 자동 제어 및 보낸파일함 결재 확인
-   es0-file-transfer send "mock_data\weather_20261012_1300.csv" "mock_data\daily_analysis_report.pdf" --title "기상관측 자료 반입" --desc "일일 기상관측 통계 및 분석 보고서"
+   es0-file-transfer send "D:\work\weather_20261012_1300.csv" "D:\work\daily_analysis_report.pdf" --title "기상관측 자료 반입" --desc "일일 기상관측 통계 및 분석 보고서"
    ```
 4. **결과 확인**:
    - `stdout`으로 출력된 표준 JSON 봉투에서 `"ok": true`, 생성된 고유 송신 ID(`data.tx_id`: `기상관측 자료 반입 - YYYY-MM-DD HH:MM:SS`), 각 파일의 `sha256` 해시값, 보낸 파일함 결재 검증 결과(`data.verification.status: "approved"`)를 확인합니다.
@@ -555,8 +547,8 @@ es0-file-transfer doctor
    es0-file-transfer clipboard --text "업무망 전달용 긴급 요약 통계 텍스트입니다." --dry-run
 
    # 텍스트 파일 내용을 망간 클립보드로 사전 검증 / 실제 송신
-   es0-file-transfer clipboard --text-file "mock_data\handover_summary_memo.txt" --dry-run
-   es0-file-transfer clipboard --text-file "mock_data\handover_summary_memo.txt"
+   es0-file-transfer clipboard --text-file "D:\work\handover_summary_memo.txt" --dry-run
+   es0-file-transfer clipboard --text-file "D:\work\handover_summary_memo.txt"
    ```
 2. **보낸 파일함 결재 이력 조회 (`history`) 및 세션 시간 설정 (`settings`)**:
    ```powershell

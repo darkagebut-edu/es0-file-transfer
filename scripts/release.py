@@ -126,7 +126,7 @@ def main() -> int:
         "2026_*",
         "HANDOFF_*",
     )
-    for folder_name in ["src", "tests", "docs", "scripts", "skill", "mock_data"]:
+    for folder_name in ["src", "tests", "docs", "scripts", "skill"]:
         src_folder = ROOT_DIR / folder_name
         if src_folder.exists():
             shutil.copytree(
@@ -187,7 +187,7 @@ def main() -> int:
                 "es0-file-transfer/es0-file-transfer.cmd",
                 '@echo off\r\n"%~dp0dist\\es0-file-transfer.exe" %*\r\n',
             )
-            for folder_name in ("skill", "mock_data"):
+            for folder_name in ("skill",):
                 folder_path = ROOT_DIR / folder_name
                 if folder_path.exists():
                     for p in sorted(folder_path.rglob("*")):

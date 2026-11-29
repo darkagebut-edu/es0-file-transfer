@@ -6,6 +6,9 @@
 
 ## [0.2.1] - 2026-10-23
 
+### Changed
+- **GitHub 단일 저장소 전환 및 배포 구성 정리**: 공공 GitLab 링크를 제거하고 GitHub(`darkagebut-edu/es0-file-transfer`) 단일 기준으로 `README.md`, `LICENSE`, `AGENTS.md`를 현행화하였으며, 불필요한 `mock_data/` 및 관련 문서·패키징 참조를 제거.
+
 ### Added
 - **인터넷망(`internet`)·업무망(`intranet`) 통합 UI 프로필 스키마 확장**: `UiProfile`(`base.py`, `internet.py`, `intranet.py`)에 리본·내비게이션·메인 그리드·상세 패널(`UcPackFileInfo`)·송신 팝업(`FrmPackFilePop`)·로그인(`FrmLogin`)·환경설정(`FrmModify`) 컨트롤 `AutomationId` 및 탭 명칭을 통합 정의하고, `driver.py` 및 `session.py`의 모든 하드코딩 식별자를 `self.profile.*` 참조로 일원화.
 - **UI 진단 덤프(`doctor --dump-ui`) 확장**: 최상위 자식뿐만 아니라 `descendants` 컨트롤 트리 및 프로세스 내 전체 열린 윈도우 목록을 함께 덤프하여 망간 UI 분석 편의성 향상.

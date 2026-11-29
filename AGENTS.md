@@ -11,7 +11,7 @@
 
 ## 2. 절대 규칙
 
-1. **원격 push·원격 추가 금지.** 이 저장소는 로컬 git만 쓴다. 사용자가 명시적으로 지시하기 전에는 `git remote add`, `git push`를 하지 않는다.
+1. **원격 push 승인 필수.** 원격 저장소(`origin`: `https://github.com/darkagebut-edu/es0-file-transfer.git`)가 연결되어 있으나, 사용자가 명시적으로 지시하기 전에는 `git push`를 하지 않는다.
 2. **병합·태그는 사용자 승인 후.** 작업은 `feat/…`, `fix/…` 등 브랜치에서 하고, `main` 병합과 `vX.Y.Z` 태그는 사용자가 승인한 뒤에 한다.
 3. **자연어 파싱 코드 금지.** 래퍼 코드는 "어제", "13시쯤" 같은 표현을 해석하지 않는다. ISO 8601·정규식·ID만 받는다.
 4. **버전은 `pyproject.toml` 한 곳.** 소스·SKILL.md·README에 버전 번호를 적지 않는다. 예시는 `X.Y.Z`.

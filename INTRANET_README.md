@@ -9,7 +9,6 @@
 - `install.bat` / `install.ps1` : **원클릭 오프라인 개발환경(.venv + Editable 소스 연동 + 스킬 등록) 및 단독 바이너리 폴백 자동 설치기**
 - `OPENCODE_PROMPT.md` : **업무망 opencode에 붙여넣어 설치 및 코드 수정을 지시하는 프롬프트**
 - `dist/es0-file-transfer.exe` : **Python 무설치 환경에서도 즉시 동작하는 단독 실행 바이너리 (`_internal/` 런타임 포함)**
-- `mock_data/` : **시연 및 테스트용 모의 데이터 3종 (`weather_20261012_1300.csv`, `daily_analysis_report.pdf`, `handover_summary_memo.txt`)**
 - `src/es0_file_transfer/` : 전체 원본 Python 소스 코드 (**수정 즉시 `es0-file-transfer` 명령에 반영됨**)
 - `tests/` : 단위 테스트 및 계약 테스트 (65종)
 - `docs/` : 설계 문서 (`docs/design/`) 및 UI 실측 자료 (`docs/legacy/`)
